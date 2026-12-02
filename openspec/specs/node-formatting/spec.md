@@ -30,15 +30,15 @@ The system SHALL require a `format: NodeFormat` field on every node whose type c
 - **THEN** it returns `true`
 
 ### Requirement: Per-type allowed-format restrictions are enforced
-The system SHALL restrict each content-bearing node type to a fixed set of allowed formats and SHALL expose `canHaveFormat(nodeType, format)` as the single source of truth used by validation, the renderer, and the UI. The allow-lists are: `content` → `TEXT|NEWLINES|MARKDOWN`; `heading` → `TEXT|NEWLINES|MARKDOWN_MINIMAL`; `footnote` → `TEXT|NEWLINES|MARKDOWN`; `image` → `TEXT|NEWLINES`.
+The system SHALL restrict each content-bearing node type to a fixed set of allowed formats and SHALL expose `canHaveFormat(nodeType, format)` as the single source of truth used by validation, the renderer, and the UI. The allow-lists are: `content` → `TEXT|NEWLINES|MARKDOWN_MINIMAL|MARKDOWN_INLINE|MARKDOWN`; `heading` → `TEXT|NEWLINES|MARKDOWN_MINIMAL`; `footnote` → `TEXT|NEWLINES|MARKDOWN_MINIMAL`; `image` → `TEXT|NEWLINES`.
 
 #### Scenario: Heading with MARKDOWN is rejected
 - **WHEN** `isValidNode` is given a `heading` node with `format: 'MARKDOWN'`
 - **THEN** it returns `false` because `MARKDOWN` is not in the heading allow-list
 
-#### Scenario: Content node with MARKDOWN_MINIMAL is rejected
-- **WHEN** `isValidNode` is given a `content` node with `format: 'MARKDOWN_MINIMAL'`
-- **THEN** it returns `false`
+#### Scenario: Content and footnote nodes accept MARKDOWN_MINIMAL
+- **WHEN** `isValidNode` is given a `content` or `footnote` node with `format: 'MARKDOWN_MINIMAL'`
+- **THEN** it returns `true`
 
 #### Scenario: canHaveFormat reflects the allow-lists
 - **WHEN** any consumer calls `canHaveFormat('image', 'MARKDOWN')`
