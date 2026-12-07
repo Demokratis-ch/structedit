@@ -1273,9 +1273,9 @@ describe('CONTENT_GROUP', () => {
     expect(isValidNode(group({ children: undefined }))).toBe(false);
   });
 
-  it('holds lists, content, images, tables, definition lists and footnotes only', () => {
+  it('holds lists, content, images, tables and definition lists only', () => {
     expect(canBeChildOf('IMAGE', 'CONTENT_GROUP')).toBe(true);
-    expect(canBeChildOf('FOOTNOTE', 'CONTENT_GROUP')).toBe(true);
+    expect(canBeChildOf('FOOTNOTE', 'CONTENT_GROUP')).toBe(false);
     expect(
       isValidNode(
         group({
@@ -1283,7 +1283,6 @@ describe('CONTENT_GROUP', () => {
             content,
             { id: 't1', number: null, type: 'TABLE', contents: {}, format: 'MARKDOWN' },
             { id: 'd1', number: null, type: 'DEFINITION_LIST', contents: {}, format: 'MARKDOWN' },
-            { id: 'f1', number: '1', type: 'FOOTNOTE', contents: {}, format: 'TEXT' },
           ],
         })
       )

@@ -195,7 +195,6 @@ export type ListItemChildNode = Exclude<BlockDocumentNode, ContentGroupDocumentN
 export type ContentGroupChildNode =
   | ListDocumentNode
   | ContentDocumentNode
-  | FootnoteDocumentNode
   | ImageDocumentNode
   | TableDocumentNode
   | DefinitionListDocumentNode;
@@ -317,7 +316,7 @@ const ALLOWED_CHILDREN = {
   LIST_ITEM: ['HEADING', 'LIST', 'CONTENT', 'FOOTNOTE', 'IMAGE', 'TABLE', 'DEFINITION_LIST'],
   LIST: ['LIST_ITEM'],
   CONTENT: ['FOOTNOTE'],
-  CONTENT_GROUP: ['LIST', 'CONTENT', 'FOOTNOTE', 'IMAGE', 'TABLE', 'DEFINITION_LIST'],
+  CONTENT_GROUP: ['LIST', 'CONTENT', 'IMAGE', 'TABLE', 'DEFINITION_LIST'],
 } as const satisfies Record<NonNullable<ParentType>, DocumentNode['type'][]>;
 
 /**
