@@ -965,10 +965,10 @@ describe('changeNodeFormat', () => {
     expect(heading.format).toBe('TEXT');
   });
 
-  test('no-ops when content node asked for MARKDOWN_MINIMAL', () => {
+  test('changes a content node to MARKDOWN_MINIMAL', () => {
     const doc = createTestDocument();
     const result = changeNodeFormat(doc, [0, 0], 'MARKDOWN_MINIMAL');
-    expect(result).toBe(doc);
+    expect((getNodeAtPath(result, [0, 0]) as ContentDocumentNode).format).toBe('MARKDOWN_MINIMAL');
   });
 
   test('no-ops when target node is a container (no format)', () => {

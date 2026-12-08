@@ -148,7 +148,8 @@ export interface DefinitionListDocumentNode {
 
 /**
  * A numbered paragraph (Absatz) made of several blocks, e.g. an intro `CONTENT` followed by a
- * lettered `LIST`. `contents` and `format` are required on the wire but not shown.
+ * lettered `LIST`, a `TABLE` or a `DEFINITION_LIST`. `contents` and `format` are required on the
+ * wire but not shown.
  */
 export interface ContentGroupDocumentNode {
   id: string;
@@ -191,7 +192,12 @@ export type BlockDocumentNode =
 export type ListItemChildNode = Exclude<BlockDocumentNode, ContentGroupDocumentNode>;
 
 /** The nodes allowed directly under `CONTENT_GROUP`. */
-export type ContentGroupChildNode = ListDocumentNode | ContentDocumentNode | ImageDocumentNode;
+export type ContentGroupChildNode =
+  | ListDocumentNode
+  | ContentDocumentNode
+  | ImageDocumentNode
+  | TableDocumentNode
+  | DefinitionListDocumentNode;
 
 /**
  * Every node that carries a `children` array — i.e. the nodes a tree path can descend through.
@@ -246,8 +252,8 @@ export interface DocTreeEnvelope {
  */
 export const ALLOWED_FORMATS: Record<ContentBearingNodeType, NodeFormat[]> = {
   HEADING: ['TEXT', 'NEWLINES', 'MARKDOWN_MINIMAL'],
-  CONTENT: ['TEXT', 'NEWLINES', 'MARKDOWN_INLINE', 'MARKDOWN'],
-  FOOTNOTE: ['TEXT', 'NEWLINES'],
+  CONTENT: ['TEXT', 'NEWLINES', 'MARKDOWN_MINIMAL', 'MARKDOWN_INLINE', 'MARKDOWN'],
+  FOOTNOTE: ['TEXT', 'NEWLINES', 'MARKDOWN_MINIMAL'],
   IMAGE: ['TEXT', 'NEWLINES'],
   TABLE: ['MARKDOWN'],
   DEFINITION_LIST: ['MARKDOWN'],
@@ -310,7 +316,7 @@ const ALLOWED_CHILDREN = {
   LIST_ITEM: ['HEADING', 'LIST', 'CONTENT', 'FOOTNOTE', 'IMAGE', 'TABLE', 'DEFINITION_LIST'],
   LIST: ['LIST_ITEM'],
   CONTENT: ['FOOTNOTE'],
-  CONTENT_GROUP: ['LIST', 'CONTENT', 'IMAGE'],
+  CONTENT_GROUP: ['LIST', 'CONTENT', 'IMAGE', 'TABLE', 'DEFINITION_LIST'],
 } as const satisfies Record<NonNullable<ParentType>, DocumentNode['type'][]>;
 
 /**

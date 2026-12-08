@@ -916,8 +916,14 @@ describe('NodeFormat — type and tables', () => {
 
   it('ALLOWED_FORMATS exposes per-type allow-lists', () => {
     expect(ALLOWED_FORMATS.HEADING).toEqual(['TEXT', 'NEWLINES', 'MARKDOWN_MINIMAL']);
-    expect(ALLOWED_FORMATS.CONTENT).toEqual(['TEXT', 'NEWLINES', 'MARKDOWN_INLINE', 'MARKDOWN']);
-    expect(ALLOWED_FORMATS.FOOTNOTE).toEqual(['TEXT', 'NEWLINES']);
+    expect(ALLOWED_FORMATS.CONTENT).toEqual([
+      'TEXT',
+      'NEWLINES',
+      'MARKDOWN_MINIMAL',
+      'MARKDOWN_INLINE',
+      'MARKDOWN',
+    ]);
+    expect(ALLOWED_FORMATS.FOOTNOTE).toEqual(['TEXT', 'NEWLINES', 'MARKDOWN_MINIMAL']);
     expect(ALLOWED_FORMATS.IMAGE).toEqual(['TEXT', 'NEWLINES']);
   });
 
@@ -942,8 +948,12 @@ describe('canHaveFormat', () => {
     expect(canHaveFormat('CONTENT', 'MARKDOWN')).toBe(true);
   });
 
-  it('returns false for (content, MARKDOWN_MINIMAL)', () => {
-    expect(canHaveFormat('CONTENT', 'MARKDOWN_MINIMAL')).toBe(false);
+  it('returns true for (content, MARKDOWN_MINIMAL)', () => {
+    expect(canHaveFormat('CONTENT', 'MARKDOWN_MINIMAL')).toBe(true);
+  });
+
+  it('returns true for (footnote, MARKDOWN_MINIMAL)', () => {
+    expect(canHaveFormat('FOOTNOTE', 'MARKDOWN_MINIMAL')).toBe(true);
   });
 
   it('returns false for (footnote, MARKDOWN)', () => {
@@ -1112,7 +1122,7 @@ describe('isValidNode — format field rules', () => {
     ).toBe(false);
   });
 
-  it('rejects content with disallowed format MARKDOWN_MINIMAL', () => {
+  it('accepts content with allowed format MARKDOWN_MINIMAL', () => {
     expect(
       isValidNode({
         id: '1',
@@ -1122,7 +1132,19 @@ describe('isValidNode — format field rules', () => {
         children: [],
         format: 'MARKDOWN_MINIMAL',
       })
-    ).toBe(false);
+    ).toBe(true);
+  });
+
+  it('accepts footnote with allowed format MARKDOWN_MINIMAL', () => {
+    expect(
+      isValidNode({
+        id: '1',
+        number: null,
+        type: 'FOOTNOTE',
+        contents: { en: 'x' },
+        format: 'MARKDOWN_MINIMAL',
+      })
+    ).toBe(true);
   });
 
   it('rejects image with disallowed format MARKDOWN', () => {
@@ -1215,12 +1237,12 @@ describe('DEFINITION_LIST', () => {
     expect(isValidNode(definitionList({ format: 'TEXT' }))).toBe(false);
   });
 
-  it('is allowed under document, heading and list item only', () => {
+  it('is allowed under document, heading, list item and content group only', () => {
     expect(canBeChildOf('DEFINITION_LIST', 'DOCUMENT')).toBe(true);
     expect(canBeChildOf('DEFINITION_LIST', 'HEADING')).toBe(true);
     expect(canBeChildOf('DEFINITION_LIST', 'LIST_ITEM')).toBe(true);
+    expect(canBeChildOf('DEFINITION_LIST', 'CONTENT_GROUP')).toBe(true);
     expect(canBeChildOf('DEFINITION_LIST', 'CONTENT')).toBe(false);
-    expect(canBeChildOf('DEFINITION_LIST', 'CONTENT_GROUP')).toBe(false);
   });
 });
 
@@ -1251,8 +1273,20 @@ describe('CONTENT_GROUP', () => {
     expect(isValidNode(group({ children: undefined }))).toBe(false);
   });
 
-  it('holds lists, content and images only', () => {
+  it('holds lists, content, images, tables and definition lists only', () => {
     expect(canBeChildOf('IMAGE', 'CONTENT_GROUP')).toBe(true);
+    expect(canBeChildOf('FOOTNOTE', 'CONTENT_GROUP')).toBe(false);
+    expect(
+      isValidNode(
+        group({
+          children: [
+            content,
+            { id: 't1', number: null, type: 'TABLE', contents: {}, format: 'MARKDOWN' },
+            { id: 'd1', number: null, type: 'DEFINITION_LIST', contents: {}, format: 'MARKDOWN' },
+          ],
+        })
+      )
+    ).toBe(true);
     expect(isValidNode(group({ children: [{ ...content, type: 'HEADING' }] }))).toBe(false);
   });
 
@@ -1279,12 +1313,12 @@ describe('TABLE', () => {
     expect(isValidNode(table({ format: 'TEXT' }))).toBe(false);
   });
 
-  it('is allowed under document, heading and list item only', () => {
+  it('is allowed under document, heading, list item and content group only', () => {
     expect(canBeChildOf('TABLE', 'DOCUMENT')).toBe(true);
     expect(canBeChildOf('TABLE', 'HEADING')).toBe(true);
     expect(canBeChildOf('TABLE', 'LIST_ITEM')).toBe(true);
+    expect(canBeChildOf('TABLE', 'CONTENT_GROUP')).toBe(true);
     expect(canBeChildOf('TABLE', 'CONTENT')).toBe(false);
     expect(canBeChildOf('TABLE', 'LIST')).toBe(false);
-    expect(canBeChildOf('TABLE', 'CONTENT_GROUP')).toBe(false);
   });
 });
