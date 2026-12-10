@@ -395,7 +395,7 @@ describe('useTreeEditor', () => {
     expect(result.current.document.children[3].id).toBe('h2');
   });
 
-  test('outdentSelected tabs a heading stuck in a list out of the list (issue #101 #4)', () => {
+  test('outdentSelected tabs a block stuck in a list out of the list (issue #101 #4)', () => {
     const doc: DocumentRootNode = {
       id: 'root',
       type: 'DOCUMENT',
@@ -428,9 +428,9 @@ describe('useTreeEditor', () => {
                 {
                   id: 'stuck',
                   number: null,
-                  type: 'HEADING',
-                  format: 'TEXT',
-                  contents: { de: 'Stuck heading' },
+                  type: 'TABLE',
+                  format: 'MARKDOWN',
+                  contents: { de: '| stuck |' },
                   children: [],
                 },
               ],
@@ -450,8 +450,8 @@ describe('useTreeEditor', () => {
       result.current.outdentSelected();
     });
 
-    // The heading is lifted out to sit after the list; the list keeps its first item.
-    expect(result.current.document.children.map((c) => c.type)).toEqual(['LIST', 'HEADING']);
+    // The table is lifted out to sit after the list; the list keeps its first item.
+    expect(result.current.document.children.map((c) => c.type)).toEqual(['LIST', 'TABLE']);
     expect(result.current.document.children[1].id).toBe('stuck');
     const list = result.current.document.children[0] as ListDocumentNode;
     expect(list.children.map((c) => c.id)).toEqual(['li1']);

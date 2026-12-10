@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import type {
-  BlockDocumentNode,
   ContentDocumentNode,
   DefinitionListDocumentNode,
+  DocumentChildNode,
   DocumentRootNode,
   FootnoteDocumentNode,
   HeadingDocumentNode,
@@ -76,7 +76,16 @@ const list = (id: string, children: ListItemDocumentNode[]): ListDocumentNode =>
   children,
 });
 
-const doc = (children: BlockDocumentNode[]): DocumentRootNode => ({
+const table = (id: string, text: string): TableDocumentNode => ({
+  id,
+  number: null,
+  type: 'TABLE',
+  format: 'MARKDOWN',
+  contents: { de: text },
+  children: [],
+});
+
+const doc = (children: DocumentChildNode[]): DocumentRootNode => ({
   id: 'root',
   type: 'DOCUMENT',
   children,
@@ -157,12 +166,18 @@ describe('canMergeIdsInDoc', () => {
 
 describe('carryFormatOrDefault', () => {
   test('keeps the previous format when valid for the target type', () => {
-    expect(carryFormatOrDefault('MARKDOWN', 'CONTENT')).toBe('MARKDOWN');
+    expect(carryFormatOrDefault('MARKDOWN_MINIMAL', 'CONTENT')).toBe('MARKDOWN_MINIMAL');
+    expect(carryFormatOrDefault('NEWLINES', 'CONTENT')).toBe('NEWLINES');
   });
 
   test('falls back to the default when the previous format is disallowed', () => {
     // MARKDOWN is not allowed for HEADING -> default TEXT
     expect(carryFormatOrDefault('MARKDOWN', 'HEADING')).toBe('TEXT');
+    // nor is NEWLINES for HEADING and FOOTNOTE
+    expect(carryFormatOrDefault('NEWLINES', 'HEADING')).toBe('TEXT');
+    expect(carryFormatOrDefault('NEWLINES', 'FOOTNOTE')).toBe('TEXT');
+    // a paragraph's format never suits a table
+    expect(carryFormatOrDefault('MARKDOWN_MINIMAL', 'TABLE')).toBe('MARKDOWN');
   });
 
   test('falls back to the default when no previous format is given', () => {
@@ -325,7 +340,7 @@ describe('outdentNodeInDoc', () => {
           id: 'li1',
           number: '1.',
           type: 'LIST_ITEM',
-          children: [content('before', 'b'), heading('trapped', 'T'), content('after', 'a')],
+          children: [content('before', 'b'), table('trapped', '| T |'), content('after', 'a')],
         },
       ],
     };
@@ -333,14 +348,29 @@ describe('outdentNodeInDoc', () => {
     const idMap = idx(d);
     const result = outdentNodeInDoc(d, idMap, 'trapped');
     expect(result).not.toBeNull();
-    // heading is lifted to be a sibling of the (split) list at document level
+    // the table is lifted to be a sibling of the (split) list at document level
     const types = result!.children.map((c) => c.type);
-    expect(types).toContain('HEADING');
-    const headingIndex = result!.children.findIndex((c) => c.id === 'trapped');
-    expect(result!.children[headingIndex].type).toBe('HEADING');
-    // a list fragment precedes and a list fragment follows the lifted heading
-    expect(result!.children[headingIndex - 1].type).toBe('LIST');
-    expect(result!.children[headingIndex + 1].type).toBe('LIST');
+    expect(types).toContain('TABLE');
+    const tableIndex = result!.children.findIndex((c) => c.id === 'trapped');
+    expect(result!.children[tableIndex].type).toBe('TABLE');
+    // a list fragment precedes and a list fragment follows the lifted table
+    expect(result!.children[tableIndex - 1].type).toBe('LIST');
+    expect(result!.children[tableIndex + 1].type).toBe('LIST');
+    expect(isValidDocument(result)).toBe(true);
+  });
+
+  test('refuses to move a footnote out of its paragraph to a parent that takes none', () => {
+    const c: ContentDocumentNode = { ...content('c1', 'body'), children: [footnote('f1', 'n')] };
+    const atRoot = doc([c]);
+    expect(outdentNodeInDoc(atRoot, idx(atRoot), 'f1')).toBeNull();
+
+    const underHeading = doc([{ ...heading('h1', 'H'), children: [c] }]);
+    const result = outdentNodeInDoc(underHeading, idx(underHeading), 'f1');
+    expect((result!.children[0] as HeadingDocumentNode).children.map((n) => n.id)).toEqual([
+      'c1',
+      'f1',
+    ]);
+    expect(isValidDocument(result)).toBe(true);
   });
 
   test('pops a list_item out of a nested list, dropping the now-empty inner list', () => {
@@ -381,18 +411,18 @@ describe('liftNodeOutOfListItem', () => {
           id: 'li1',
           number: '1.',
           type: 'LIST_ITEM',
-          children: [content('before', 'b'), heading('mid', 'M'), content('after', 'a')],
+          children: [content('before', 'b'), table('mid', '| M |'), content('after', 'a')],
         },
       ],
     };
     const d = doc([list]);
-    const path: NodePath = [0, 0, 1]; // the heading inside the list_item
+    const path: NodePath = [0, 0, 1]; // the table inside the list_item
     const result = liftNodeOutOfListItem(d, path);
     expect(result).not.toBeNull();
     const ids = result!.children.map((c) => c.id);
     const midIndex = ids.indexOf('mid');
     expect(midIndex).toBeGreaterThan(0);
-    expect(result!.children[midIndex].type).toBe('HEADING');
+    expect(result!.children[midIndex].type).toBe('TABLE');
     expect(result!.children[midIndex - 1].type).toBe('LIST');
     expect(result!.children[midIndex + 1].type).toBe('LIST');
   });
@@ -466,11 +496,71 @@ describe('changeNodeTypeInDoc', () => {
       ...heading('h1', 'H'),
       children: [content('c1', 'x'), content('c2', 'y')],
     };
-    const d = doc([h]);
+    const d = doc([{ ...heading('top', 'T'), children: [h] }]);
     const result = changeNodeTypeInDoc(d, idx(d), 'h1', 'FOOTNOTE');
     expect(result).not.toBeNull();
-    expect(result!.children.map((c) => c.type)).toEqual(['FOOTNOTE', 'CONTENT', 'CONTENT']);
+    const top = result!.children[0] as HeadingDocumentNode;
+    expect(top.children.map((c) => c.type)).toEqual(['FOOTNOTE', 'CONTENT', 'CONTENT']);
+    expect(top.children.map((c) => c.id)).toEqual(['h1', 'c1', 'c2']);
+    expect(isValidDocument(result)).toBe(true);
+  });
+
+  test('refuses a footnote where the parent takes none (the document root)', () => {
+    const d = doc([heading('h1', 'H'), content('c1', 'x')]);
+    expect(changeNodeTypeInDoc(d, idx(d), 'h1', 'FOOTNOTE')).toBeNull();
+    expect(changeNodeTypeInDoc(d, idx(d), 'c1', 'FOOTNOTE')).toBeNull();
+  });
+
+  test('a heading turned into content keeps its footnotes and lifts the rest', () => {
+    const h: HeadingDocumentNode = {
+      ...heading('h1', 'H', '1'),
+      children: [content('c1', 'x'), footnote('f1', 'n'), content('c2', 'y')],
+    };
+    const d = doc([h]);
+    const result = changeNodeTypeInDoc(d, idx(d), 'h1', 'CONTENT');
     expect(result!.children.map((c) => c.id)).toEqual(['h1', 'c1', 'c2']);
+    expect((result!.children[0] as ContentDocumentNode).children).toEqual([footnote('f1', 'n')]);
+    expect(isValidDocument(result)).toBe(true);
+  });
+
+  test('content turned into a heading keeps its footnotes', () => {
+    const c: ContentDocumentNode = { ...content('c1', 'x'), children: [footnote('f1', 'n')] };
+    const d = doc([c]);
+    const result = changeNodeTypeInDoc(d, idx(d), 'c1', 'HEADING');
+    expect((result!.children[0] as HeadingDocumentNode).children).toEqual([footnote('f1', 'n')]);
+    expect(isValidDocument(result)).toBe(true);
+  });
+
+  test('a table turned into content keeps its footnotes and takes the default format', () => {
+    const t: TableDocumentNode = { ...table('t1', '| a |'), children: [footnote('f1', 'n')] };
+    const d = doc([t]);
+    const result = changeNodeTypeInDoc(d, idx(d), 't1', 'CONTENT');
+    expect(result!.children).toEqual([
+      {
+        id: 't1',
+        number: null,
+        type: 'CONTENT',
+        format: 'TEXT',
+        contents: { de: '| a |' },
+        children: [footnote('f1', 'n')],
+      },
+    ]);
+    expect(isValidDocument(result)).toBe(true);
+  });
+
+  test('refuses to turn a nested list item into a heading (a list item holds no heading)', () => {
+    const inner = list('inner', [listItem('li1a', 'nested', 'a.')]);
+    const li1: ListItemDocumentNode = {
+      id: 'li1',
+      number: '1.',
+      type: 'LIST_ITEM',
+      children: [content('li1-c', 'x'), inner],
+    };
+    const d = doc([list('outer', [li1])]);
+    expect(changeNodeTypeInDoc(d, idx(d), 'li1a', 'HEADING')).toBeNull();
+    const asContent = changeNodeTypeInDoc(d, idx(d), 'li1a', 'CONTENT');
+    expect(asContent).not.toBeNull();
+    expect(isValidDocument(asContent)).toBe(true);
   });
 
   test('renumbers across a preceding adjacent list and merges into it', () => {
@@ -563,17 +653,18 @@ describe('mergeNodesInDoc', () => {
     expect(merged.contents.de).toBe('one\ntwo');
   });
 
-  test('keeps MARKDOWN content format and joins paragraphs with a blank line', () => {
-    const p1: ContentDocumentNode = { ...content('p1', 'one'), format: 'MARKDOWN' };
-    const p2: ContentDocumentNode = { ...content('p2', 'two'), format: 'MARKDOWN' };
+  test('keeps MARKDOWN_MINIMAL content format over TEXT', () => {
+    const p1: ContentDocumentNode = { ...content('p1', '*one*'), format: 'MARKDOWN_MINIMAL' };
+    const p2: ContentDocumentNode = content('p2', 'two');
     const d = doc([p1, p2]);
     const result = mergeNodesInDoc(['p1', 'p2'], d, idx(d));
     const merged = result!.children[0] as ContentDocumentNode;
-    expect(merged.format).toBe('MARKDOWN');
-    expect(merged.contents.de).toBe('one\n\ntwo');
+    expect(merged.format).toBe('MARKDOWN_MINIMAL');
+    expect(merged.contents.de).toBe('*one*\ntwo');
+    expect(isValidDocument(result)).toBe(true);
   });
 
-  test('merges contiguous footnote leaves (no children, NEWLINES join)', () => {
+  test('merges contiguous footnote leaves (no children, single-line join)', () => {
     const h: HeadingDocumentNode = {
       ...heading('h1', 'H'),
       children: [footnote('f1', 'a'), footnote('f2', 'b')],
@@ -586,8 +677,11 @@ describe('mergeNodesInDoc', () => {
     const merged = parent.children[0] as FootnoteDocumentNode;
     expect(merged.type).toBe('FOOTNOTE');
     expect(merged.id).toBe('f1');
-    expect(merged.contents.de).toBe('a\nb');
+    // a footnote is single-line (TEXT or MARKDOWN_MINIMAL), so the texts join with a space
+    expect(merged.contents.de).toBe('a b');
+    expect(merged.format).toBe('TEXT');
     expect('children' in merged).toBe(false);
+    expect(isValidDocument(result)).toBe(true);
   });
 
   test('merges adjacent list containers by concatenating their children', () => {
@@ -654,7 +748,7 @@ describe('changeNodeTypeInDoc — parent-validity guard', () => {
 });
 
 describe('changeNodeTypeInDoc — TABLE', () => {
-  test('converts in place to a MARKDOWN table and lifts children as following siblings', () => {
+  test('converts in place to a MARKDOWN table without a number, keeping the footnotes', () => {
     const c: ContentDocumentNode = {
       ...content('p1', '| a |', '3'),
       children: [footnote('f1', 'n')],
@@ -662,9 +756,27 @@ describe('changeNodeTypeInDoc — TABLE', () => {
     const d = doc([c]);
     const result = changeNodeTypeInDoc(d, idx(d), 'p1', 'TABLE')!;
     expect(result.children).toEqual([
-      { id: 'p1', number: '3', type: 'TABLE', format: 'MARKDOWN', contents: { de: '| a |' } },
-      footnote('f1', 'n'),
-    ] satisfies (TableDocumentNode | FootnoteDocumentNode)[]);
+      {
+        id: 'p1',
+        number: null,
+        type: 'TABLE',
+        format: 'MARKDOWN',
+        contents: { de: '| a |' },
+        children: [footnote('f1', 'n')],
+      },
+    ] satisfies TableDocumentNode[]);
+    expect(isValidDocument(result)).toBe(true);
+  });
+
+  test('a heading turned into a table keeps its footnotes and lifts the rest', () => {
+    const h: HeadingDocumentNode = {
+      ...heading('h1', '| a |'),
+      children: [footnote('f1', 'n'), content('c1', 'x')],
+    };
+    const d = doc([h]);
+    const result = changeNodeTypeInDoc(d, idx(d), 'h1', 'TABLE')!;
+    expect(result.children.map((c) => c.id)).toEqual(['h1', 'c1']);
+    expect((result.children[0] as TableDocumentNode).children).toEqual([footnote('f1', 'n')]);
     expect(isValidDocument(result)).toBe(true);
   });
 
@@ -676,7 +788,7 @@ describe('changeNodeTypeInDoc — TABLE', () => {
 });
 
 describe('changeNodeTypeInDoc — DEFINITION_LIST', () => {
-  test('converts in place to a MARKDOWN definition list and lifts children as following siblings', () => {
+  test('converts in place to a MARKDOWN definition list without a number, keeping the footnotes', () => {
     const c: ContentDocumentNode = {
       ...content('p1', 'Bund :: Eidgenossenschaft', '3'),
       children: [footnote('f1', 'n')],
@@ -686,13 +798,13 @@ describe('changeNodeTypeInDoc — DEFINITION_LIST', () => {
     expect(result.children).toEqual([
       {
         id: 'p1',
-        number: '3',
+        number: null,
         type: 'DEFINITION_LIST',
         format: 'MARKDOWN',
         contents: { de: 'Bund :: Eidgenossenschaft' },
+        children: [footnote('f1', 'n')],
       },
-      footnote('f1', 'n'),
-    ] satisfies (DefinitionListDocumentNode | FootnoteDocumentNode)[]);
+    ] satisfies DefinitionListDocumentNode[]);
     expect(isValidDocument(result)).toBe(true);
   });
 

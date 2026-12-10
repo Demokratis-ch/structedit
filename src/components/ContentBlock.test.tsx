@@ -153,11 +153,17 @@ describe('ContentBlock — markdown-rendered styling hook', () => {
     expect(container.querySelector('div')?.className).toContain('markdown-rendered');
   });
 
-  test('attaches markdown-rendered class when displaying MARKDOWN_INLINE', () => {
+  test('attaches markdown-rendered class when displaying MARKDOWN_MINIMAL (links)', () => {
     const { container } = render(
-      <ContentBlock {...defaultProps} raw={'**hi**'} format="MARKDOWN_INLINE" disabled />
+      <ContentBlock
+        {...defaultProps}
+        raw={'[a](https://x.ch)'}
+        format="MARKDOWN_MINIMAL"
+        disabled
+      />
     );
     expect(container.querySelector('div')?.className).toContain('markdown-rendered');
+    expect(container.querySelector('a')?.getAttribute('href')).toBe('https://x.ch');
   });
 
   test('does NOT attach markdown-rendered while editing MARKDOWN', () => {
@@ -167,8 +173,8 @@ describe('ContentBlock — markdown-rendered styling hook', () => {
     expect(container.querySelector('div')?.className ?? '').not.toContain('markdown-rendered');
   });
 
-  test('does NOT attach markdown-rendered for TEXT, NEWLINES, or MARKDOWN_MINIMAL', () => {
-    for (const format of ['TEXT', 'NEWLINES', 'MARKDOWN_MINIMAL'] as const) {
+  test('does NOT attach markdown-rendered for TEXT or NEWLINES', () => {
+    for (const format of ['TEXT', 'NEWLINES'] as const) {
       const { container } = render(
         <ContentBlock {...defaultProps} raw={'x'} format={format} disabled />
       );

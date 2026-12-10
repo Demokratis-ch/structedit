@@ -307,14 +307,14 @@ describe('Document Utils', () => {
       expect(content.contents.de).toBe('Plain words only');
     });
 
-    it('preserves <sup> in list item content as MARKDOWN', () => {
+    it('preserves <sup> in list item content as MARKDOWN_MINIMAL', () => {
       const html = '<ol><li><sup>1</sup> Dieser Erlass regelt das Bildungswesen.</li></ol>';
       const doc = parseHtmlToTree(html);
       const list = doc.children[0] as ListDocumentNode;
       const item = list.children[0] as ListItemDocumentNode;
       const content = item.children[0] as ContentDocumentNode;
       expect(content.type).toBe('CONTENT');
-      expect(content.format).toBe('MARKDOWN');
+      expect(content.format).toBe('MARKDOWN_MINIMAL');
       expect(content.contents.de).toBe('^1^ Dieser Erlass regelt das Bildungswesen.');
     });
 
@@ -590,10 +590,10 @@ describe('Document Utils', () => {
         expect(heading.contents.de).toBe('The **big** intro');
       });
 
-      it('Paragraph with inline marks imports as MARKDOWN', () => {
+      it('Paragraph with inline marks imports as MARKDOWN_MINIMAL', () => {
         const doc = parseHtmlToTree('<p>see <em>this</em> and <s>that</s></p>');
         const content = doc.children[0] as ContentDocumentNode;
-        expect(content.format).toBe('MARKDOWN');
+        expect(content.format).toBe('MARKDOWN_MINIMAL');
         expect(content.contents.de).toBe('see *this* and ~~that~~');
       });
 
@@ -611,38 +611,47 @@ describe('Document Utils', () => {
         expect(heading.contents.de).toBe('An *emphatic* title');
       });
 
-      it('Paragraph with <sup> imports as MARKDOWN', () => {
+      it('Paragraph with <sup> imports as MARKDOWN_MINIMAL', () => {
         const doc = parseHtmlToTree('<p>x<sup>2</sup> + y</p>');
         const content = doc.children[0] as ContentDocumentNode;
-        expect(content.format).toBe('MARKDOWN');
+        expect(content.format).toBe('MARKDOWN_MINIMAL');
         expect(content.contents.de).toBe('x^2^ + y');
       });
 
-      it('Paragraph with <sub> imports as MARKDOWN', () => {
+      it('Paragraph with <sub> imports as MARKDOWN_MINIMAL', () => {
         const doc = parseHtmlToTree('<p>H<sub>2</sub>O</p>');
         const content = doc.children[0] as ContentDocumentNode;
-        expect(content.format).toBe('MARKDOWN');
+        expect(content.format).toBe('MARKDOWN_MINIMAL');
         expect(content.contents.de).toBe('H~2~O');
       });
 
       it('Strips inline formatting via Markdown conversion (b → bold)', () => {
         const doc = parseHtmlToTree('<p><b>Bold</b> and <i>italic</i></p>');
         const content = doc.children[0] as ContentDocumentNode;
-        expect(content.format).toBe('MARKDOWN');
+        expect(content.format).toBe('MARKDOWN_MINIMAL');
         expect(content.contents.de).toBe('**Bold** and *italic*');
       });
 
-      it('Paragraph with <br> imports as MARKDOWN with a literal newline', () => {
+      it('Paragraph with <br> only stays TEXT, the break becoming a space', () => {
+        // Both formats the importer picks are single-line; NEWLINES is not meant for
+        // primary documents, so a break never selects it.
         const doc = parseHtmlToTree('<p>line one<br>line two</p>');
         const content = doc.children[0] as ContentDocumentNode;
-        expect(content.format).toBe('MARKDOWN');
-        expect(content.contents.de).toBe('line one\nline two');
+        expect(content.format).toBe('TEXT');
+        expect(content.contents.de).toBe('line one line two');
       });
 
-      it('Paragraph with <a href> imports as MARKDOWN preserving the link', () => {
+      it('Paragraph with marks AND <br> imports as MARKDOWN_MINIMAL with the break dropped', () => {
+        const doc = parseHtmlToTree('<p><em>line</em> one<br>line two</p>');
+        const content = doc.children[0] as ContentDocumentNode;
+        expect(content.format).toBe('MARKDOWN_MINIMAL');
+        expect(content.contents.de).toBe('*line* one line two');
+      });
+
+      it('Paragraph with <a href> imports as MARKDOWN_MINIMAL preserving the link', () => {
         const doc = parseHtmlToTree('<p>see <a href="https://example.com">site</a></p>');
         const content = doc.children[0] as ContentDocumentNode;
-        expect(content.format).toBe('MARKDOWN');
+        expect(content.format).toBe('MARKDOWN_MINIMAL');
         expect(content.contents.de).toBe('see [site](https://example.com)');
       });
 
@@ -653,11 +662,11 @@ describe('Document Utils', () => {
         expect(content.contents.de).toBe('just words');
       });
 
-      it('Heading with <br> only imports as NEWLINES (MARKDOWN_MINIMAL is single-line)', () => {
+      it('Heading with <br> only stays TEXT, the break becoming a space', () => {
         const doc = parseHtmlToTree('<h1>top<br>bottom</h1>');
         const heading = doc.children[0] as HeadingDocumentNode;
-        expect(heading.format).toBe('NEWLINES');
-        expect(heading.contents.de).toBe('top\nbottom');
+        expect(heading.format).toBe('TEXT');
+        expect(heading.contents.de).toBe('top bottom');
       });
 
       it('Heading with marks AND <br> imports as MARKDOWN_MINIMAL with the break dropped', () => {
@@ -670,32 +679,27 @@ describe('Document Utils', () => {
         expect(heading.contents.de).toBe('**big** top bottom');
       });
 
-      it('Heading with <a href> drops link syntax (MARKDOWN_MINIMAL has no link rule)', () => {
+      it('Heading with <a href> imports as MARKDOWN_MINIMAL preserving the link', () => {
         const doc = parseHtmlToTree('<h1>see <a href="https://example.com">site</a></h1>');
         const heading = doc.children[0] as HeadingDocumentNode;
-        // Heading is MARKDOWN_MINIMAL because of the bold-eligible heuristic? An anchor
-        // alone shouldn't push a heading off TEXT (headings only get MARKDOWN_MINIMAL on
-        // inline marks), so this stays plain text — the link label survives.
-        expect(heading.format).toBe('TEXT');
-        expect(heading.contents.de).toBe('see site');
+        expect(heading.format).toBe('MARKDOWN_MINIMAL');
+        expect(heading.contents.de).toBe('see [site](https://example.com)');
       });
 
-      it('Heading with bold AND link emits the bold but keeps link as plain label', () => {
+      it('Heading with bold AND link keeps both', () => {
         const doc = parseHtmlToTree(
           '<h1><strong>big</strong> <a href="https://example.com">site</a></h1>'
         );
         const heading = doc.children[0] as HeadingDocumentNode;
         expect(heading.format).toBe('MARKDOWN_MINIMAL');
-        // `[label](url)` would render as literal text under MARKDOWN_MINIMAL — the
-        // importer drops the link syntax to keep just the label.
-        expect(heading.contents.de).toBe('**big** site');
+        expect(heading.contents.de).toBe('**big** [site](https://example.com)');
       });
 
-      it('Paragraph with <code> imports as MARKDOWN preserving the code span', () => {
+      it('Paragraph with <code> keeps the code text (MARKDOWN_MINIMAL has no code rule)', () => {
         const doc = parseHtmlToTree('<p>run <code>npm test</code> please</p>');
         const content = doc.children[0] as ContentDocumentNode;
-        expect(content.format).toBe('MARKDOWN');
-        expect(content.contents.de).toBe('run `npm test` please');
+        expect(content.format).toBe('MARKDOWN_MINIMAL');
+        expect(content.contents.de).toBe('run npm test please');
       });
 
       it('Trims whitespace inside an inline mark (trailing space inside <em>)', () => {
@@ -703,21 +707,21 @@ describe('Document Utils', () => {
         // The space must move outside the asterisks so the markdown parses as italic.
         const doc = parseHtmlToTree('<p><em>Test </em>and more</p>');
         const content = doc.children[0] as ContentDocumentNode;
-        expect(content.format).toBe('MARKDOWN');
+        expect(content.format).toBe('MARKDOWN_MINIMAL');
         expect(content.contents.de).toBe('*Test* and more');
       });
 
       it('Trims whitespace inside <strong> wrapping the entire content', () => {
         const doc = parseHtmlToTree('<p><strong> Bold </strong></p>');
         const content = doc.children[0] as ContentDocumentNode;
-        expect(content.format).toBe('MARKDOWN');
+        expect(content.format).toBe('MARKDOWN_MINIMAL');
         expect(content.contents.de).toBe('**Bold**');
       });
 
       it('Trims whitespace inside <em> when it leads the content', () => {
         const doc = parseHtmlToTree('<p><em> leading</em> rest</p>');
         const content = doc.children[0] as ContentDocumentNode;
-        expect(content.format).toBe('MARKDOWN');
+        expect(content.format).toBe('MARKDOWN_MINIMAL');
         expect(content.contents.de).toBe('*leading* rest');
       });
 
@@ -738,14 +742,13 @@ describe('Document Utils', () => {
         expect(content.contents.de).toBe('**foo bar**');
       });
 
-      it('Newline inside an inline mark stays inside (not pulled out)', () => {
-        // wrapMark used to pull \n out of marks via /\s*/, breaking inline structure.
-        // Only horizontal whitespace should float outside the delimiters.
+      it('Newline inside an inline mark stays inside the mark, as a space', () => {
+        // The source newline must not be pulled out of the mark (which would break it);
+        // MARKDOWN_MINIMAL is single-line, so it is stored as a space BETWEEN the asterisks.
         const doc = parseHtmlToTree('<p><em>hi\nthere</em></p>');
         const content = doc.children[0] as ContentDocumentNode;
-        expect(content.format).toBe('MARKDOWN');
-        // The newline must remain BETWEEN the asterisks, not after them.
-        expect(content.contents.de).toBe('*hi\nthere*');
+        expect(content.format).toBe('MARKDOWN_MINIMAL');
+        expect(content.contents.de).toBe('*hi there*');
       });
 
       it('Decodes &amp; into & (and renders as the user intended)', () => {

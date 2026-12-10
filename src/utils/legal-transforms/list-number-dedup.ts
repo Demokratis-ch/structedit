@@ -30,10 +30,10 @@ const LEADING_SUPERSCRIPT_NUMBER_PATTERN = new RegExp(`^\\^(\\d+${SWISS_SUFFIX})
 /**
  * After stripping a leading `<sup>` Absatznummer, the only inline mark may have been the
  * superscript itself — in that case the remaining source is plain text and the format
- * should drop from MARKDOWN to TEXT. Leave non-MARKDOWN formats alone.
+ * should drop from MARKDOWN_MINIMAL to TEXT. Leave other formats alone.
  */
 function downgradeFormatIfPlain(source: string, format: NodeFormat): NodeFormat {
-  if (format !== 'MARKDOWN') return format;
+  if (format !== 'MARKDOWN_MINIMAL') return format;
   return hasInlineMarkdownMarks(source) ? format : 'TEXT';
 }
 

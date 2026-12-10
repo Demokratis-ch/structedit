@@ -56,8 +56,7 @@ const FORMAT_RANK: Record<NodeFormat, number> = {
   TEXT: 0,
   NEWLINES: 1,
   MARKDOWN_MINIMAL: 2,
-  MARKDOWN_INLINE: 3,
-  MARKDOWN: 4,
+  MARKDOWN: 3,
 };
 
 const isStrictPathPrefix = (a: NodePath, b: NodePath): boolean => {
@@ -171,9 +170,9 @@ const mergeContentsFromNodes = (
 };
 
 /**
- * Pick the merged format: max by rank among sources. For content/footnote we
- * floor to NEWLINES because the join inserts literal `\n`s; for heading we
- * never floor (whitespace separator) so TEXT stays valid.
+ * Pick the merged format: max by rank among sources. For content we floor to
+ * NEWLINES because the join inserts literal `\n`s; headings and footnotes are
+ * single-line (no NEWLINES format, whitespace separator) so TEXT stays valid.
  */
 const mergeFormatOf = (
   formats: readonly NodeFormat[],
@@ -183,22 +182,12 @@ const mergeFormatOf = (
   for (const f of formats) {
     if (FORMAT_RANK[f] > FORMAT_RANK[best]) best = f;
   }
-  if ((type === 'CONTENT' || type === 'FOOTNOTE') && best === 'TEXT') {
+  if (type === 'CONTENT' && best === 'TEXT') {
     best = 'NEWLINES';
   }
   // Defense against pre-existing data corruption: if a source carried a format
   // not allowed for its type, fall back to the default rather than propagate.
   return canHaveFormat(type, best) ? best : DEFAULT_FORMAT[type];
-};
-
-/**
- * The paragraph break required by a given format for content/footnote merges.
- * Markdown collapses a single `\n` to a space at render time, so paragraph
- * boundaries need a blank line. Plain NEWLINES keeps a single `\n`.
- */
-const paragraphSeparatorFor = (format: NodeFormat): string => {
-  if (format === 'MARKDOWN' || format === 'MARKDOWN_INLINE') return '\n\n';
-  return '\n';
 };
 
 /**
@@ -220,7 +209,7 @@ export const carryFormatOrDefault = (
  * content nodes. Each list_item becomes one content node carrying the
  * list_item's `number`; any nested list is flattened recursively and emitted
  * after that content node. Other list_item children (extra content nodes,
- * headings, leaves) are lifted in source order.
+ * tables, images, …) are lifted in source order.
  */
 export function flattenListToContents(list: ListDocumentNode): DocumentNode[] {
   const out: DocumentNode[] = [];
@@ -277,11 +266,11 @@ export function flattenListToContents(list: ListDocumentNode): DocumentNode[] {
  * original list (placed before the lifted node); anything that came after moves
  * into a fresh list placed after the lifted node. Empty fragments are dropped.
  *
- * This is what lets a node whose type the LIST schema can't hold — most visibly
- * a HEADING that ended up inside a list — be "tabbed out" of the list (issue
- * #101, problem 4). A single level of lifting always lands in a valid parent:
- * a LIST's parent is always DOCUMENT, HEADING, or LIST_ITEM, all of which accept
- * every node type a list_item can hold.
+ * This is what lets a block that sits inside a list — a paragraph, a table —
+ * be "tabbed out" of the list (issue #101, problem 4). A single level of
+ * lifting always lands in a valid parent: a LIST's parent is always DOCUMENT,
+ * HEADING, LIST_ITEM or CONTENT_GROUP, all of which accept every node type a
+ * list_item can hold.
  *
  * `path` points at the node to lift; its parent must be a LIST_ITEM. Returns
  * null when the structure isn't the expected LIST > LIST_ITEM > node shape
@@ -390,23 +379,30 @@ export function createNewSiblingNode(parent: DocumentNode, language: Language): 
 
 /**
  * Find the previous sibling that can accept the given node as a child.
- * - For footnotes: heading or content (both can have footnote children)
+ * - For footnotes: the nearest node that takes footnotes (heading, content, table,
+ *   definition list)
  * - For other nodes: heading only
  */
 export const findPreviousSiblingTarget = (
   parent: DocumentNode,
   childIndex: number,
   nodeType: DocumentNode['type']
-): { node: HeadingDocumentNode | ContentDocumentNode; index: number } | null => {
+): {
+  node: HeadingDocumentNode | ContentDocumentNode | TableDocumentNode | DefinitionListDocumentNode;
+  index: number;
+} | null => {
   if (!('children' in parent)) return null;
 
   for (let i = childIndex - 1; i >= 0; i--) {
     const sibling = parent.children[i];
     if (sibling.type === 'HEADING') {
-      return { node: sibling, index: i };
+      return canBeChildOf(nodeType, 'HEADING') ? { node: sibling, index: i } : null;
     }
-    // Footnotes can also be nested under content nodes
-    if (nodeType === 'FOOTNOTE' && sibling.type === 'CONTENT') {
+    // Footnotes can also be nested under the other types that take them
+    if (
+      nodeType === 'FOOTNOTE' &&
+      (sibling.type === 'CONTENT' || sibling.type === 'TABLE' || sibling.type === 'DEFINITION_LIST')
+    ) {
       return { node: sibling, index: i };
     }
   }
@@ -478,7 +474,7 @@ export const indentNodeInDoc = (
   // so the path is still valid
   const targetPath = [...parentPath, target.index];
 
-  // Add node as last child of target (heading or content)
+  // Add node as last child of target (a heading, or the node a footnote belongs to)
   newDoc = updateChildrenAtPath(newDoc, targetPath, (children) => [...children, node]);
 
   return newDoc;
@@ -511,7 +507,15 @@ export const outdentNodeInDoc = (
     return liftNodeOutOfListItem(doc, path);
   }
 
-  if (parent.type !== 'HEADING' && parent.type !== 'LIST' && parent.type !== 'CONTENT') return null;
+  if (
+    parent.type !== 'HEADING' &&
+    parent.type !== 'LIST' &&
+    parent.type !== 'CONTENT' &&
+    parent.type !== 'TABLE' &&
+    parent.type !== 'DEFINITION_LIST'
+  ) {
+    return null;
+  }
 
   // Special case: if parent is list and node is list_item
   if (parent.type === 'LIST' && node.type === 'LIST_ITEM') {
@@ -557,9 +561,12 @@ export const outdentNodeInDoc = (
     return newDoc;
   }
 
-  // Standard case: move node to be sibling of parent
+  // Standard case: move node to be sibling of parent — if the grandparent may hold it (a
+  // footnote, say, cannot leave its paragraph for the document root or a list item)
   const grandparentPath = parentPath.slice(0, -1);
   const parentIndexInGrandparent = parentPath[parentPath.length - 1];
+  const grandparent = grandparentPath.length === 0 ? doc : getNodeAtPath(doc, grandparentPath);
+  if (!grandparent || !canBeChildOf(node.type, grandparent.type as ParentType)) return null;
 
   let newDoc = removeNodeAtPath(doc, path);
   newDoc = insertNodeAtPath(newDoc, grandparentPath, parentIndexInGrandparent + 1, node);
@@ -609,6 +616,11 @@ export const extractAndConvertListItemInDoc = (
   const list = getNodeAtPath(doc, listPath) as ListDocumentNode;
 
   if (!list || list.type !== 'LIST') return null;
+
+  // The converted node takes the list's place (or sits next to it), so the list's parent must
+  // be able to hold it: a nested list's item cannot become a heading inside the outer item.
+  const listParent = listPath.length <= 1 ? doc : getNodeAtPath(doc, listPath.slice(0, -1));
+  if (!listParent || !canBeChildOf(targetType, listParent.type as ParentType)) return null;
 
   // Extract contents and format from the first child content node
   const firstChild = item.children[0];
@@ -692,13 +704,13 @@ export const changeNodeTypeInDoc = (
       // Change only this item's number (not all siblings)
       const style = listStyle || 'numbered';
       const indexInParent = path[path.length - 1];
-      return updateNodeAtPath(doc, path, (n) => ({
-        ...n,
+      return updateNodeAtPath(doc, path, () => ({
+        ...node,
         number: getNumberForStyle(style, indexInParent),
       }));
     }
     if (targetType === 'FOOTNOTE' || targetType === 'TABLE' || targetType === 'DEFINITION_LIST') {
-      // list_item cannot be converted to a leaf directly
+      // list_item cannot be converted to a footnote or a structured block directly
       return null;
     }
     // Extract from list and convert
@@ -740,39 +752,74 @@ export const changeNodeTypeInDoc = (
   // different container.
   if (!canBeChildOf(targetType, parent.type as ParentType)) return null;
 
-  // Handle conversion to a leaf (footnote, table, definition list): lift children as siblings
-  if (targetType === 'FOOTNOTE' || targetType === 'TABLE' || targetType === 'DEFINITION_LIST') {
-    if (node.type === targetType) return null;
+  // The children the converted node may keep stay with it (a paragraph's footnotes when it
+  // becomes a table or a heading); the others are lifted to follow it as siblings.
+  const children: DocumentNode[] = 'children' in node ? node.children : [];
+  const kept = <T extends DocumentNode>(as: NonNullable<ParentType>): T[] =>
+    children.filter((child) => canBeChildOf(child.type, as)) as T[];
+  const liftOthers = (newDoc: DocumentRootNode, as: NonNullable<ParentType> | null) => {
+    const lifted = as ? children.filter((child) => !canBeChildOf(child.type, as)) : children;
+    for (let i = 0; i < lifted.length; i++) {
+      newDoc = insertNodeAtPath(newDoc, parentPath, nodeIdxInParent + 1 + i, lifted[i]);
+    }
+    return newDoc;
+  };
+  // A lifted child must be something the parent may hold, or the conversion is not possible.
+  const canLiftOthers = (as: NonNullable<ParentType> | null): boolean =>
+    children.every(
+      (child) =>
+        (as !== null && canBeChildOf(child.type, as)) ||
+        canBeChildOf(child.type, parent.type as ParentType)
+    );
 
-    const leaf: FootnoteDocumentNode | TableDocumentNode | DefinitionListDocumentNode = {
+  // Handle conversion to a footnote: a leaf, so all children are lifted
+  if (targetType === 'FOOTNOTE') {
+    if (node.type === 'FOOTNOTE' || !canLiftOthers(null)) return null;
+
+    const footnote: FootnoteDocumentNode = {
       id: node.id,
       number: node.number,
-      type: targetType,
-      format: carryFormatOrDefault((node as { format?: NodeFormat }).format, targetType),
+      type: 'FOOTNOTE',
+      format: carryFormatOrDefault(node.format, 'FOOTNOTE'),
       contents: node.contents,
     };
 
-    let newDoc = updateNodeAtPath(doc, path, () => leaf);
-    const children = 'children' in node ? node.children : [];
-    for (let i = 0; i < children.length; i++) {
-      newDoc = insertNodeAtPath(newDoc, parentPath, nodeIdxInParent + 1 + i, children[i]);
-    }
-    return newDoc;
+    return liftOthers(
+      updateNodeAtPath(doc, path, () => footnote),
+      null
+    );
+  }
+
+  // Handle conversion to a structured block (table, definition list). Neither has a number.
+  if (targetType === 'TABLE' || targetType === 'DEFINITION_LIST') {
+    if (node.type === targetType || !canLiftOthers(targetType)) return null;
+
+    const block: TableDocumentNode | DefinitionListDocumentNode = {
+      id: node.id,
+      number: null,
+      type: targetType,
+      format: carryFormatOrDefault(node.format, targetType),
+      contents: node.contents,
+      children: kept<FootnoteDocumentNode>(targetType),
+    };
+
+    return liftOthers(
+      updateNodeAtPath(doc, path, () => block),
+      targetType
+    );
   }
 
   // Handle conversion to heading
   if (targetType === 'HEADING') {
     if (node.type === 'HEADING') return null; // Already a heading
 
-    const carryFormat = carryFormatOrDefault((node as { format?: NodeFormat }).format, 'HEADING');
-
     const newNode: HeadingDocumentNode = {
       id: node.id,
       number: node.number,
       type: 'HEADING',
-      format: carryFormat,
+      format: carryFormatOrDefault(node.format, 'HEADING'),
       contents: node.contents,
-      children: [],
+      children: kept<FootnoteDocumentNode>('HEADING'),
     };
 
     return updateNodeAtPath(doc, path, () => newNode);
@@ -780,35 +827,27 @@ export const changeNodeTypeInDoc = (
 
   // Handle conversion to content
   if (targetType === 'CONTENT') {
-    if (node.type === 'CONTENT') return null; // Already content
-
-    const carryFormat = carryFormatOrDefault((node as { format?: NodeFormat }).format, 'CONTENT');
+    if (node.type === 'CONTENT' || !canLiftOthers('CONTENT')) return null;
 
     const contentNode: ContentDocumentNode = {
       id: node.id,
       number: node.number,
       type: 'CONTENT',
-      format: carryFormat,
+      format: carryFormatOrDefault(node.format, 'CONTENT'),
       contents: node.contents,
-      children: [],
+      children: kept<FootnoteDocumentNode>('CONTENT'),
     };
 
-    let newDoc = updateNodeAtPath(doc, path, () => contentNode);
-
-    // If converting from heading, lift children as siblings
-    if (node.type === 'HEADING') {
-      const headingChildren = node.children;
-      for (let i = 0; i < headingChildren.length; i++) {
-        newDoc = insertNodeAtPath(newDoc, parentPath, nodeIdxInParent + 1 + i, headingChildren[i]);
-      }
-    }
-    // footnote -> content: no children to lift (footnote is a leaf node)
-
-    return newDoc;
+    // Coming from a heading, what is not a footnote follows the paragraph as siblings.
+    return liftOthers(
+      updateNodeAtPath(doc, path, () => contentNode),
+      'CONTENT'
+    );
   }
 
   // Handle conversion to list
   if (targetType === 'LIST') {
+    if (!canLiftOthers('CONTENT')) return null;
     const style = listStyle || 'numbered';
 
     // For unordered lists we keep the source node's number on the new
@@ -838,7 +877,7 @@ export const changeNodeTypeInDoc = (
           type: 'CONTENT',
           format: 'TEXT',
           contents: node.contents,
-          children: [],
+          children: kept<FootnoteDocumentNode>('CONTENT'),
         },
       ],
     };
@@ -852,13 +891,8 @@ export const changeNodeTypeInDoc = (
 
     let newDoc = updateNodeAtPath(doc, path, () => list);
 
-    // If it was a heading, lift its children after the new list
-    if (node.type === 'HEADING') {
-      const headingChildren = node.children;
-      for (let i = 0; i < headingChildren.length; i++) {
-        newDoc = insertNodeAtPath(newDoc, parentPath, nodeIdxInParent + 1 + i, headingChildren[i]);
-      }
-    }
+    // If it was a heading, lift its children (other than its footnotes) after the new list
+    newDoc = liftOthers(newDoc, 'CONTENT');
 
     // Merge adjacent lists in the parent
     newDoc = mergeAdjacentLists(newDoc, parentPath);
@@ -873,7 +907,7 @@ export const changeNodeTypeInDoc = (
  * Merge a contiguous run of same-parent, same-type siblings into a single node
  * (pure function, no commit). The first node keeps its id and number; trailing
  * siblings are removed. Content-bearing nodes have their text joined per
- * language (`"\n"` for content/footnote, `" "` for heading) and their children
+ * language (`"\n"` for content, `" "` for heading and footnote) and their children
  * appended in source order. Container nodes (list, list_item) just concatenate
  * their children.
  *
@@ -918,7 +952,7 @@ export const mergeNodesInDoc = (
       number: firstNode.number,
       type: 'CONTENT',
       format,
-      contents: mergeContentsFromNodes(contents, paragraphSeparatorFor(format)),
+      contents: mergeContentsFromNodes(contents, '\n'),
       children: contents.flatMap((n) => n.children),
     };
   } else if (firstNode.type === 'FOOTNOTE') {
@@ -932,7 +966,7 @@ export const mergeNodesInDoc = (
       number: firstNode.number,
       type: 'FOOTNOTE',
       format,
-      contents: mergeContentsFromNodes(footnotes, paragraphSeparatorFor(format)),
+      contents: mergeContentsFromNodes(footnotes, ' '),
     };
   } else if (firstNode.type === 'LIST') {
     const lists = nodes as ListDocumentNode[];

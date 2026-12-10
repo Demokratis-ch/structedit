@@ -95,7 +95,7 @@ describe('document-storage', () => {
 
       expect(stored.id).toBe(input.id);
       expect(stored.name).toBe('bill.docx');
-      expect(stored.schemaVersion).toBe(2);
+      expect(stored.schemaVersion).toBe(3);
       expect(stored.createdAt).toBeGreaterThanOrEqual(before);
       expect(stored.createdAt).toBeLessThanOrEqual(after);
       expect(stored.updatedAt).toBe(stored.createdAt);
@@ -351,7 +351,7 @@ describe('document-storage', () => {
       if (!loaded || 'status' in loaded) throw new Error('expected valid entry');
       expect(loaded.id).toBe(input.id);
       expect(loaded.tree.type).toBe('DOCUMENT');
-      expect(loaded.schemaVersion).toBe(2);
+      expect(loaded.schemaVersion).toBe(3);
     });
 
     it('flags an entry with an invalid tree as incompatible (not deleted)', async () => {

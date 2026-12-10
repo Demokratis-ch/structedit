@@ -1,9 +1,11 @@
-import type {
-  ContentDocumentNode,
-  DocumentNode,
-  DocumentRootNode,
-  HeadingDocumentNode,
-  Language,
+import {
+  type ContentDocumentNode,
+  canBeChildOf,
+  type DocumentNode,
+  type DocumentRootNode,
+  type HeadingDocumentNode,
+  type Language,
+  type ParentType,
 } from '../../types/document';
 import { generateId } from '../document-utils';
 import { withMappedChildren } from '../tree-utils';
@@ -26,9 +28,16 @@ function getArticleMatch(node: DocumentNode): { number: string; rest: string } |
 }
 
 /**
- * Process children of a container, converting article patterns to headings
+ * Process children of a container, converting article patterns to headings — but only where a
+ * heading may stand (the document and headings). An article reference inside a list item or a
+ * content group stays the paragraph it is.
  */
-function processChildren(children: DocumentNode[], _language: Language): DocumentNode[] {
+function processChildren(
+  children: DocumentNode[],
+  parentType: ParentType,
+  _language: Language
+): DocumentNode[] {
+  const headingAllowed = canBeChildOf('HEADING', parentType);
   const newChildren: DocumentNode[] = [];
   let currentArticle: HeadingDocumentNode | null = null;
 
@@ -37,12 +46,12 @@ function processChildren(children: DocumentNode[], _language: Language): Documen
     let processedChild = child;
     if ('children' in child && child.children && child.children.length > 0) {
       processedChild = withMappedChildren(child, (children) =>
-        processChildren(children, _language)
+        processChildren(children, child.type as ParentType, _language)
       );
     }
 
     // Then check for article pattern at this level
-    const articleMatch = getArticleMatch(processedChild);
+    const articleMatch = headingAllowed ? getArticleMatch(processedChild) : null;
     if (articleMatch) {
       // Flush previous article
       if (currentArticle) {
@@ -57,7 +66,8 @@ function processChildren(children: DocumentNode[], _language: Language): Documen
         type: 'HEADING',
         format: 'TEXT',
         contents: { [language]: articleMatch.rest },
-        children: [],
+        // The paragraph's footnotes stay with the heading it became.
+        children: [...contentNode.children],
       };
     } else if (currentArticle && processedChild.type === 'CONTENT') {
       // Nest content under current article
@@ -101,5 +111,5 @@ export const articleTransform: TreeTransform = (
   root: DocumentRootNode,
   language: Language
 ): DocumentRootNode => {
-  return withMappedChildren(root, (children) => processChildren(children, language));
+  return withMappedChildren(root, (children) => processChildren(children, root.type, language));
 };

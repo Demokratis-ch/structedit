@@ -7,19 +7,23 @@ import {
   canBeChildOf,
   canHaveFormat,
   DEFAULT_FORMAT,
+  type DefaultSetNode,
   type DefinitionListDocumentNode,
   DOC_TREE_VERSION,
+  type DocumentChildNode,
   type DocumentNode,
   type DocumentRootNode,
   exampleDocument,
   type FootnoteDocumentNode,
+  HAS_NUMBER,
   type HeadingDocumentNode,
+  hasContent,
+  hasNumber,
   type ImageDocumentNode,
   isValidDocTreeEnvelope,
   isValidDocument,
   isValidNode,
   type ListDocumentNode,
-  type ListItemChildNode,
   type ListItemDocumentNode,
   type NodeFormat,
   type NumberedDocumentNode,
@@ -52,6 +56,15 @@ type _TypeAssertions = [
   Expect<Equal<HasKey<ListDocumentNode, 'number'>, true>>,
   Expect<Equal<HasKey<HeadingDocumentNode, 'number'>, true>>,
   Expect<Equal<HasKey<FootnoteDocumentNode, 'number'>, true>>,
+  // On the types without a number the field is always null.
+  Expect<Equal<ListDocumentNode['number'], null>>,
+  Expect<Equal<TableDocumentNode['number'], null>>,
+  Expect<Equal<DefinitionListDocumentNode['number'], null>>,
+  Expect<Equal<ImageDocumentNode['number'], null>>,
+  Expect<Equal<ContentGroupDocumentNode['number'], string | null>>,
+  // A content group has no text of its own.
+  Expect<Equal<HasKey<ContentGroupDocumentNode, 'contents'>, false>>,
+  Expect<Equal<HasKey<ContentGroupDocumentNode, 'format'>, false>>,
   // `DocumentNode` is the union of all ten per-type interfaces.
   Expect<
     Equal<
@@ -75,9 +88,24 @@ type _TypeAssertions = [
   // rules `ALLOWED_CHILDREN`/`canBeChildOf` enforce at runtime are now also encoded in the types.
   Expect<Equal<ListDocumentNode['children'], ListItemDocumentNode[]>>,
   Expect<Equal<ContentDocumentNode['children'], FootnoteDocumentNode[]>>,
-  Expect<Equal<DocumentRootNode['children'], BlockDocumentNode[]>>,
+  Expect<Equal<TableDocumentNode['children'], FootnoteDocumentNode[]>>,
+  Expect<Equal<DefinitionListDocumentNode['children'], FootnoteDocumentNode[]>>,
+  Expect<Equal<DocumentRootNode['children'], DocumentChildNode[]>>,
   Expect<Equal<HeadingDocumentNode['children'], BlockDocumentNode[]>>,
-  Expect<Equal<ListItemDocumentNode['children'], ListItemChildNode[]>>,
+  Expect<Equal<ListItemDocumentNode['children'], DefaultSetNode[]>>,
+  Expect<Equal<ContentGroupDocumentNode['children'], DefaultSetNode[]>>,
+  // The default set, and what the root holds on top of it; a heading also takes footnotes.
+  Expect<
+    Equal<
+      DefaultSetNode,
+      | ListDocumentNode
+      | ContentDocumentNode
+      | ImageDocumentNode
+      | TableDocumentNode
+      | DefinitionListDocumentNode
+    >
+  >,
+  Expect<Equal<DocumentChildNode, HeadingDocumentNode | ContentGroupDocumentNode | DefaultSetNode>>,
   // `BlockDocumentNode` is the block-level union; `ParentDocumentNode` is exactly the nodes that
   // carry `children` (every node type except the leaves).
   Expect<
@@ -94,10 +122,7 @@ type _TypeAssertions = [
     >
   >,
   Expect<
-    Equal<
-      Exclude<DocumentNode, ParentDocumentNode>,
-      FootnoteDocumentNode | ImageDocumentNode | TableDocumentNode | DefinitionListDocumentNode
-    >
+    Equal<Exclude<DocumentNode, ParentDocumentNode>, FootnoteDocumentNode | ImageDocumentNode>
   >,
 ];
 
@@ -394,8 +419,8 @@ describe('canBeChildOf', () => {
       expect(canBeChildOf('CONTENT', 'DOCUMENT')).toBe(true);
     });
 
-    it('allows footnote as child of document', () => {
-      expect(canBeChildOf('FOOTNOTE', 'DOCUMENT')).toBe(true);
+    it('rejects footnote as child of document', () => {
+      expect(canBeChildOf('FOOTNOTE', 'DOCUMENT')).toBe(false);
     });
 
     it('allows image as child of document', () => {
@@ -464,16 +489,20 @@ describe('canBeChildOf', () => {
       expect(canBeChildOf('CONTENT', 'LIST_ITEM')).toBe(true);
     });
 
-    it('allows heading as child of list_item', () => {
-      expect(canBeChildOf('HEADING', 'LIST_ITEM')).toBe(true);
+    it('rejects heading as child of list_item', () => {
+      expect(canBeChildOf('HEADING', 'LIST_ITEM')).toBe(false);
     });
 
     it('allows nested list as child of list_item', () => {
       expect(canBeChildOf('LIST', 'LIST_ITEM')).toBe(true);
     });
 
-    it('allows footnote as child of list_item', () => {
-      expect(canBeChildOf('FOOTNOTE', 'LIST_ITEM')).toBe(true);
+    it('rejects footnote as child of list_item', () => {
+      expect(canBeChildOf('FOOTNOTE', 'LIST_ITEM')).toBe(false);
+    });
+
+    it('rejects content group as child of list_item', () => {
+      expect(canBeChildOf('CONTENT_GROUP', 'LIST_ITEM')).toBe(false);
     });
 
     it('allows image as child of list_item', () => {
@@ -903,35 +932,53 @@ describe('canBeChildOf - content parent', () => {
 });
 
 describe('NodeFormat — type and tables', () => {
-  it('NodeFormat union accepts the five spec values', () => {
-    const values: NodeFormat[] = [
-      'TEXT',
-      'NEWLINES',
-      'MARKDOWN_MINIMAL',
-      'MARKDOWN_INLINE',
-      'MARKDOWN',
-    ];
-    expect(values).toHaveLength(5);
+  it('NodeFormat union accepts the four spec values', () => {
+    const values: NodeFormat[] = ['TEXT', 'NEWLINES', 'MARKDOWN_MINIMAL', 'MARKDOWN'];
+    expect(values).toHaveLength(4);
   });
 
-  it('ALLOWED_FORMATS exposes per-type allow-lists', () => {
-    expect(ALLOWED_FORMATS.HEADING).toEqual(['TEXT', 'NEWLINES', 'MARKDOWN_MINIMAL']);
-    expect(ALLOWED_FORMATS.CONTENT).toEqual([
-      'TEXT',
-      'NEWLINES',
-      'MARKDOWN_MINIMAL',
-      'MARKDOWN_INLINE',
-      'MARKDOWN',
-    ]);
-    expect(ALLOWED_FORMATS.FOOTNOTE).toEqual(['TEXT', 'NEWLINES', 'MARKDOWN_MINIMAL']);
-    expect(ALLOWED_FORMATS.IMAGE).toEqual(['TEXT', 'NEWLINES']);
+  // The platform's DocNode type rules, row by row (the default format first).
+  it('ALLOWED_FORMATS is the type rule table', () => {
+    expect(ALLOWED_FORMATS).toEqual({
+      HEADING: ['TEXT', 'MARKDOWN_MINIMAL'],
+      CONTENT: ['TEXT', 'NEWLINES', 'MARKDOWN_MINIMAL'],
+      FOOTNOTE: ['TEXT', 'MARKDOWN_MINIMAL'],
+      IMAGE: ['TEXT'],
+      TABLE: ['MARKDOWN'],
+      DEFINITION_LIST: ['MARKDOWN'],
+    });
   });
 
-  it('DEFAULT_FORMAT is TEXT for every content-bearing type', () => {
-    expect(DEFAULT_FORMAT.HEADING).toBe('TEXT');
-    expect(DEFAULT_FORMAT.CONTENT).toBe('TEXT');
-    expect(DEFAULT_FORMAT.FOOTNOTE).toBe('TEXT');
-    expect(DEFAULT_FORMAT.IMAGE).toBe('TEXT');
+  it('DEFAULT_FORMAT is the first allowed format of every content-bearing type', () => {
+    for (const type of Object.keys(ALLOWED_FORMATS) as (keyof typeof ALLOWED_FORMATS)[]) {
+      expect(DEFAULT_FORMAT[type]).toBe(ALLOWED_FORMATS[type][0]);
+    }
+  });
+
+  it('exactly the types with a format have content', () => {
+    for (const type of [
+      'HEADING',
+      'CONTENT',
+      'FOOTNOTE',
+      'IMAGE',
+      'TABLE',
+      'DEFINITION_LIST',
+    ] as const) {
+      expect(hasContent(type)).toBe(true);
+    }
+    for (const type of ['DOCUMENT', 'LIST', 'LIST_ITEM', 'CONTENT_GROUP'] as const) {
+      expect(hasContent(type)).toBe(false);
+    }
+  });
+
+  it('HEADING, CONTENT_GROUP, CONTENT, LIST_ITEM and FOOTNOTE have a number, the others none', () => {
+    expect([...HAS_NUMBER].sort()).toEqual(
+      ['CONTENT', 'CONTENT_GROUP', 'FOOTNOTE', 'HEADING', 'LIST_ITEM'].sort()
+    );
+    expect(hasNumber('CONTENT_GROUP')).toBe(true);
+    for (const type of ['DOCUMENT', 'LIST', 'TABLE', 'DEFINITION_LIST', 'IMAGE'] as const) {
+      expect(hasNumber(type)).toBe(false);
+    }
   });
 });
 
@@ -944,8 +991,17 @@ describe('canHaveFormat', () => {
     expect(canHaveFormat('HEADING', 'MARKDOWN')).toBe(false);
   });
 
-  it('returns true for (content, MARKDOWN)', () => {
-    expect(canHaveFormat('CONTENT', 'MARKDOWN')).toBe(true);
+  it('returns false for (content, MARKDOWN)', () => {
+    expect(canHaveFormat('CONTENT', 'MARKDOWN')).toBe(false);
+  });
+
+  it('returns true for (content, NEWLINES)', () => {
+    expect(canHaveFormat('CONTENT', 'NEWLINES')).toBe(true);
+  });
+
+  it('returns false for (heading, NEWLINES) and (footnote, NEWLINES)', () => {
+    expect(canHaveFormat('HEADING', 'NEWLINES')).toBe(false);
+    expect(canHaveFormat('FOOTNOTE', 'NEWLINES')).toBe(false);
   });
 
   it('returns true for (content, MARKDOWN_MINIMAL)', () => {
@@ -964,11 +1020,13 @@ describe('canHaveFormat', () => {
     expect(canHaveFormat('IMAGE', 'MARKDOWN')).toBe(false);
   });
 
-  it('returns true for (image, NEWLINES)', () => {
-    expect(canHaveFormat('IMAGE', 'NEWLINES')).toBe(true);
+  it('returns false for (image, NEWLINES)', () => {
+    expect(canHaveFormat('IMAGE', 'NEWLINES')).toBe(false);
   });
 
-  it('returns false for container types like document/list/list_item', () => {
+  it('returns false for types without content like document/list/list_item/content group', () => {
+    // @ts-expect-error — a content group has no content, so no format
+    expect(canHaveFormat('CONTENT_GROUP', 'TEXT')).toBe(false);
     // @ts-expect-error — container types are not allowed in canHaveFormat callers
     expect(canHaveFormat('DOCUMENT', 'TEXT')).toBe(false);
     // @ts-expect-error
@@ -1221,20 +1279,29 @@ describe('isValidNode — format field rules', () => {
   });
 });
 
+const footnote = { id: 'f1', number: '1', type: 'FOOTNOTE', contents: {}, format: 'TEXT' };
+
 describe('DEFINITION_LIST', () => {
   const definitionList = (overrides: Record<string, unknown> = {}) => ({
     id: 'd1',
-    number: '',
+    number: null,
     type: 'DEFINITION_LIST',
     contents: { de: 'Bund :: Eidgenossenschaft' },
     format: 'MARKDOWN',
+    children: [],
     ...overrides,
   });
 
-  it('is a MARKDOWN-only leaf', () => {
+  it('is MARKDOWN-only, has no number and holds footnotes only', () => {
     expect(isValidNode(definitionList())).toBe(true);
-    expect(isValidNode(definitionList({ children: [] }))).toBe(false);
+    expect(isValidNode(definitionList({ children: [footnote] }))).toBe(true);
+    expect(isValidNode(definitionList({ children: undefined }))).toBe(false);
     expect(isValidNode(definitionList({ format: 'TEXT' }))).toBe(false);
+    expect(isValidNode(definitionList({ number: '1' }))).toBe(false);
+    expect(isValidNode(definitionList({ number: '' }))).toBe(false);
+    expect(
+      isValidNode(definitionList({ children: [{ ...footnote, type: 'CONTENT', children: [] }] }))
+    ).toBe(false);
   });
 
   it('is allowed under document, heading, list item and content group only', () => {
@@ -1259,17 +1326,16 @@ describe('CONTENT_GROUP', () => {
     id: 'g1',
     number: '2',
     type: 'CONTENT_GROUP',
-    contents: {},
-    format: 'TEXT',
     children: [content, { id: 'l1', number: null, type: 'LIST', children: [] }],
     ...overrides,
   });
 
-  it('is a container that carries contents and a TEXT or NEWLINES format', () => {
+  it('is a numbered container without contents or format', () => {
     expect(isValidNode(group())).toBe(true);
-    expect(isValidNode(group({ format: 'NEWLINES' }))).toBe(true);
-    expect(isValidNode(group({ format: 'MARKDOWN' }))).toBe(false);
-    expect(isValidNode(group({ contents: undefined }))).toBe(false);
+    expect(isValidNode(group({ number: null }))).toBe(true);
+    expect(isValidNode(group({ contents: {} }))).toBe(false);
+    expect(isValidNode(group({ format: 'TEXT' }))).toBe(false);
+    expect(isValidNode(group({ contents: {}, format: 'TEXT' }))).toBe(false);
     expect(isValidNode(group({ children: undefined }))).toBe(false);
   });
 
@@ -1281,8 +1347,22 @@ describe('CONTENT_GROUP', () => {
         group({
           children: [
             content,
-            { id: 't1', number: null, type: 'TABLE', contents: {}, format: 'MARKDOWN' },
-            { id: 'd1', number: null, type: 'DEFINITION_LIST', contents: {}, format: 'MARKDOWN' },
+            {
+              id: 't1',
+              number: null,
+              type: 'TABLE',
+              contents: {},
+              format: 'MARKDOWN',
+              children: [],
+            },
+            {
+              id: 'd1',
+              number: null,
+              type: 'DEFINITION_LIST',
+              contents: {},
+              format: 'MARKDOWN',
+              children: [],
+            },
           ],
         })
       )
@@ -1300,17 +1380,21 @@ describe('CONTENT_GROUP', () => {
 describe('TABLE', () => {
   const table = (overrides: Record<string, unknown> = {}) => ({
     id: 't1',
-    number: '',
+    number: null,
     type: 'TABLE',
     contents: { de: '| a |\n| - |\n| 1 |' },
     format: 'MARKDOWN',
+    children: [],
     ...overrides,
   });
 
-  it('is a MARKDOWN-only leaf', () => {
+  it('is MARKDOWN-only, has no number and holds footnotes only', () => {
     expect(isValidNode(table())).toBe(true);
-    expect(isValidNode(table({ children: [] }))).toBe(false);
+    expect(isValidNode(table({ children: [footnote] }))).toBe(true);
+    expect(isValidNode(table({ children: undefined }))).toBe(false);
     expect(isValidNode(table({ format: 'TEXT' }))).toBe(false);
+    expect(isValidNode(table({ number: '1' }))).toBe(false);
+    expect(isValidNode(table({ children: [{ ...footnote, type: 'IMAGE' }] }))).toBe(false);
   });
 
   it('is allowed under document, heading, list item and content group only', () => {
@@ -1320,5 +1404,43 @@ describe('TABLE', () => {
     expect(canBeChildOf('TABLE', 'CONTENT_GROUP')).toBe(true);
     expect(canBeChildOf('TABLE', 'CONTENT')).toBe(false);
     expect(canBeChildOf('TABLE', 'LIST')).toBe(false);
+  });
+});
+
+describe('number and footnote placement rules', () => {
+  const doc = (child: Record<string, unknown>) => ({
+    id: 'root',
+    type: 'DOCUMENT',
+    children: [child],
+  });
+
+  it('rejects a number on a list and on an image', () => {
+    expect(isValidDocument(doc({ id: 'l', number: null, type: 'LIST', children: [] }))).toBe(true);
+    expect(isValidDocument(doc({ id: 'l', number: '1', type: 'LIST', children: [] }))).toBe(false);
+    const image = { id: 'i', number: null, type: 'IMAGE', contents: {}, format: 'TEXT' };
+    expect(isValidDocument(doc(image))).toBe(true);
+    expect(isValidDocument(doc({ ...image, number: 'Abb. 1' }))).toBe(false);
+  });
+
+  it('takes a footnote under heading, content, table and definition list, not under the root', () => {
+    expect(isValidDocument(doc(footnote))).toBe(false);
+    for (const type of ['HEADING', 'CONTENT', 'TABLE', 'DEFINITION_LIST'] as const) {
+      expect(canBeChildOf('FOOTNOTE', type)).toBe(true);
+    }
+    for (const type of ['DOCUMENT', 'LIST', 'LIST_ITEM', 'CONTENT_GROUP'] as const) {
+      expect(canBeChildOf('FOOTNOTE', type)).toBe(false);
+    }
+  });
+
+  it('rejects the formats the rules dropped', () => {
+    const content = (format: string) =>
+      doc({ id: 'c', number: null, type: 'CONTENT', contents: {}, format, children: [] });
+    expect(isValidDocument(content('NEWLINES'))).toBe(true);
+    expect(isValidDocument(content('MARKDOWN'))).toBe(false);
+    expect(isValidDocument(content('MARKDOWN_INLINE'))).toBe(false);
+    const heading = (format: string) =>
+      doc({ id: 'h', number: null, type: 'HEADING', contents: {}, format, children: [] });
+    expect(isValidDocument(heading('MARKDOWN_MINIMAL'))).toBe(true);
+    expect(isValidDocument(heading('NEWLINES'))).toBe(false);
   });
 });

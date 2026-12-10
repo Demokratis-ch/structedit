@@ -1,7 +1,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { DocumentNode, NumberedDocumentNode } from '../types/document';
+import { type DocumentNode, isValidDocument, type NumberedDocumentNode } from '../types/document';
 import { processDocxFile, processHtmlFile, processJsonEnvelopeFile } from './file-processing';
 
 const FIXTURE_DIR = path.join(__dirname, '../test/fixtures/realistic/docx/without_table');
@@ -81,6 +81,35 @@ function flattenTree(node: DocumentNode, result: DocumentNode[] = []): DocumentN
 const textOf = (n: DocumentNode): string => ('contents' in n ? (n.contents.de ?? '') : '');
 
 describe('file-processing integration', () => {
+  // Whatever the importer builds has to satisfy the DocNode type rules, or the platform refuses
+  // the export.
+  describe('every real fixture imports as a valid document', () => {
+    let warnSpy: ReturnType<typeof vi.spyOn>;
+    beforeAll(() => {
+      warnSpy = setupBrowserShims();
+    });
+    afterAll(() => {
+      warnSpy.mockRestore();
+    });
+
+    const DOCX_ROOT = path.join(__dirname, '../test/fixtures/realistic/docx');
+    const docxFixtures = fs
+      .readdirSync(DOCX_ROOT)
+      .flatMap((dir) =>
+        fs.readdirSync(path.join(DOCX_ROOT, dir)).map((name) => path.join(dir, name))
+      );
+
+    it.each(docxFixtures)('%s', async (relativePath) => {
+      const buffer = fs.readFileSync(path.join(DOCX_ROOT, relativePath));
+      const file = new File([buffer], path.basename(relativePath), { type: DOCX_MIME });
+      expect(isValidDocument((await processDocxFile(file)).doc)).toBe(true);
+    });
+
+    it.each(fs.readdirSync(HTML_FIXTURE_DIR))('%s', async (name) => {
+      expect(isValidDocument((await importHtmlFixture(name)).doc)).toBe(true);
+    });
+  });
+
   describe('real DOCX: entwurf_zurich_2025', () => {
     let html: string;
     let allNodes: DocumentNode[];
@@ -288,12 +317,12 @@ describe('file-processing integration', () => {
       expect(listItems.length).toBeGreaterThan(0);
     });
 
-    it('turns each <h2> into a heading and promotes one § from a list item', () => {
-      // The source has 49 <h2> elements, each parsed into a HEADING. The article transform
-      // additionally promotes the embedded `<li>§ 76 Abs. 1 1</li>` amendment reference into a
-      // heading, for 50 total.
-      expect(headings.length).toBe(50);
-      expect(headingByNumber('§ 76 Abs. 1')).toBeDefined();
+    it('turns each <h2> into a heading and leaves a § inside a list item alone', () => {
+      // The source has 49 <h2> elements, each parsed into a HEADING. The embedded
+      // `<li>§ 76 Abs. 1 1</li>` amendment reference stays a list item: a list item holds no
+      // heading.
+      expect(headings.length).toBe(49);
+      expect(headingByNumber('§ 76 Abs. 1')).toBeUndefined();
     });
 
     it('keeps the law title as a numberless heading', () => {

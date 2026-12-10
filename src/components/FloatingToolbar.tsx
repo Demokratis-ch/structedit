@@ -71,11 +71,7 @@ const INLINE_MARK_BUTTONS: ReadonlyArray<{
 // Inline marks render visibly only for these formats. The number field is
 // always allowed because NumberMarkup forces MARKDOWN_MINIMAL regardless of the
 // surrounding node's format.
-export const FORMATS_WITH_MARKS: readonly NodeFormat[] = [
-  'MARKDOWN_MINIMAL',
-  'MARKDOWN_INLINE',
-  'MARKDOWN',
-];
+export const FORMATS_WITH_MARKS: readonly NodeFormat[] = ['MARKDOWN_MINIMAL', 'MARKDOWN'];
 
 const FORMATTABLE_TYPES: ContentBearingNodeType[] = [
   'HEADING',

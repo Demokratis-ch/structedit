@@ -52,7 +52,7 @@ describe('FloatingToolbar — format selector visibility', () => {
 });
 
 describe('FloatingToolbar — format selector options', () => {
-  test('lists exactly TEXT, NEWLINES, MARKDOWN_MINIMAL for a heading', () => {
+  test('lists exactly TEXT, MARKDOWN_MINIMAL for a heading', () => {
     render(
       <FloatingToolbar
         {...baseProps}
@@ -63,10 +63,10 @@ describe('FloatingToolbar — format selector options', () => {
     );
     const select = screen.getByTestId('format-selector') as HTMLSelectElement;
     const values = Array.from(select.options).map((o) => o.value);
-    expect(values).toEqual(['TEXT', 'NEWLINES', 'MARKDOWN_MINIMAL']);
+    expect(values).toEqual(['TEXT', 'MARKDOWN_MINIMAL']);
   });
 
-  test('lists every format for a content node', () => {
+  test('lists TEXT, NEWLINES, MARKDOWN_MINIMAL for a content node', () => {
     render(
       <FloatingToolbar
         {...baseProps}
@@ -77,10 +77,10 @@ describe('FloatingToolbar — format selector options', () => {
     );
     const select = screen.getByTestId('format-selector') as HTMLSelectElement;
     const values = Array.from(select.options).map((o) => o.value);
-    expect(values).toEqual(['TEXT', 'NEWLINES', 'MARKDOWN_MINIMAL', 'MARKDOWN_INLINE', 'MARKDOWN']);
+    expect(values).toEqual(['TEXT', 'NEWLINES', 'MARKDOWN_MINIMAL']);
   });
 
-  test('lists TEXT, NEWLINES, MARKDOWN_MINIMAL for a footnote', () => {
+  test('lists TEXT, MARKDOWN_MINIMAL for a footnote', () => {
     render(
       <FloatingToolbar
         {...baseProps}
@@ -91,10 +91,10 @@ describe('FloatingToolbar — format selector options', () => {
     );
     const select = screen.getByTestId('format-selector') as HTMLSelectElement;
     const values = Array.from(select.options).map((o) => o.value);
-    expect(values).toEqual(['TEXT', 'NEWLINES', 'MARKDOWN_MINIMAL']);
+    expect(values).toEqual(['TEXT', 'MARKDOWN_MINIMAL']);
   });
 
-  test('lists TEXT, NEWLINES for an image', () => {
+  test('lists only TEXT for an image', () => {
     render(
       <FloatingToolbar
         {...baseProps}
@@ -105,7 +105,20 @@ describe('FloatingToolbar — format selector options', () => {
     );
     const select = screen.getByTestId('format-selector') as HTMLSelectElement;
     const values = Array.from(select.options).map((o) => o.value);
-    expect(values).toEqual(['TEXT', 'NEWLINES']);
+    expect(values).toEqual(['TEXT']);
+  });
+
+  test.each(['TABLE', 'DEFINITION_LIST'] as const)('lists only MARKDOWN for a %s', (type) => {
+    render(
+      <FloatingToolbar
+        {...baseProps}
+        selectedCount={1}
+        selectedNodeType={type}
+        selectedNodeFormat="MARKDOWN"
+      />
+    );
+    const select = screen.getByTestId('format-selector') as HTMLSelectElement;
+    expect(Array.from(select.options).map((o) => o.value)).toEqual(['MARKDOWN']);
   });
 });
 
@@ -122,9 +135,9 @@ describe('FloatingToolbar — onChangeFormat', () => {
       />
     );
     const select = screen.getByTestId('format-selector') as HTMLSelectElement;
-    fireEvent.change(select, { target: { value: 'MARKDOWN' } });
+    fireEvent.change(select, { target: { value: 'MARKDOWN_MINIMAL' } });
     expect(onChangeFormat).toHaveBeenCalledTimes(1);
-    expect(onChangeFormat).toHaveBeenCalledWith<[NodeFormat]>('MARKDOWN');
+    expect(onChangeFormat).toHaveBeenCalledWith<[NodeFormat]>('MARKDOWN_MINIMAL');
   });
 
   test('reflects the current format as the selector value', () => {
@@ -133,11 +146,11 @@ describe('FloatingToolbar — onChangeFormat', () => {
         {...baseProps}
         selectedCount={1}
         selectedNodeType="CONTENT"
-        selectedNodeFormat="MARKDOWN"
+        selectedNodeFormat="NEWLINES"
       />
     );
     const select = screen.getByTestId('format-selector') as HTMLSelectElement;
-    expect(select.value).toBe('MARKDOWN');
+    expect(select.value).toBe('NEWLINES');
   });
 
   test('mousedown on the selector is NOT prevented (so the native dropdown opens)', () => {
@@ -214,7 +227,6 @@ describe('FloatingToolbar — inline-marks group visibility', () => {
 
   test.each([
     'MARKDOWN_MINIMAL',
-    'MARKDOWN_INLINE',
     'MARKDOWN',
   ] as const)('visible when target is contenteditable and format is %s', (format) => {
     render(

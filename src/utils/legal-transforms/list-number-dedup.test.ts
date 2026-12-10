@@ -69,13 +69,13 @@ describe('listNumberDedupTransform', () => {
     expect(c1.contents.de).toBe('Er gilt für: ...');
     expect(c1.format).toBe('TEXT');
 
-    // The third item's source had a <br> (now `\n` in markdown source). Under
-    // `breaks: true` a single `\n` renders as a `<br>` in MARKDOWN but collapses to a
-    // space under TEXT, so the newline is a meaningful mark — the format stays MARKDOWN
-    // rather than downgrading (downgrading would silently drop the line break).
-    expect(c2.contents.de).toContain('Er regelt zudem');
-    expect(c2.contents.de).toContain('\n');
-    expect(c2.format).toBe('MARKDOWN');
+    // The third item's source had a <br>. MARKDOWN_MINIMAL is single-line, so the break
+    // was stored as a space; with the superscript gone no mark is left and the format
+    // downgrades to TEXT like the others.
+    expect(c2.contents.de).toBe(
+      'Er regelt zudem die schulpsychologische Versorgung im Bereich der Volksschule und die ergänzenden Angebote.'
+    );
+    expect(c2.format).toBe('TEXT');
 
     expect(isValidDocument(result)).toBe(true);
   });
@@ -249,7 +249,11 @@ describe('listNumberDedupTransform', () => {
     // Build a list with content nodes that already carry MARKDOWN-formatted source
     // (i.e. what document-utils produces for <li><sup>N</sup> ... </li>).
     const supList = (
-      items: { itemNumber: string | null; mdContent: string; format?: 'TEXT' | 'MARKDOWN' }[]
+      items: {
+        itemNumber: string | null;
+        mdContent: string;
+        format?: 'TEXT' | 'MARKDOWN_MINIMAL';
+      }[]
     ): ListDocumentNode => ({
       id: generateId(),
       number: null,
@@ -263,7 +267,7 @@ describe('listNumberDedupTransform', () => {
             id: generateId(),
             number: null,
             type: 'CONTENT' as const,
-            format: item.format ?? 'MARKDOWN',
+            format: item.format ?? 'MARKDOWN_MINIMAL',
             contents: { de: item.mdContent },
             children: [],
           },
@@ -339,7 +343,7 @@ describe('listNumberDedupTransform', () => {
                   id: 'i2c',
                   number: null,
                   type: 'CONTENT' as const,
-                  format: 'MARKDOWN',
+                  format: 'MARKDOWN_MINIMAL',
                   contents: { de: '^2^ Absatz text' },
                   children: [],
                 },
@@ -402,7 +406,7 @@ describe('listNumberDedupTransform', () => {
                   id: 'i1c',
                   number: null,
                   type: 'CONTENT' as const,
-                  format: 'MARKDOWN',
+                  format: 'MARKDOWN_MINIMAL',
                   contents: { de: '^1^ Absatz with sublist' },
                   children: [],
                 },
@@ -448,7 +452,7 @@ describe('listNumberDedupTransform', () => {
                   id: 'i1c',
                   number: null,
                   type: 'CONTENT' as const,
-                  format: 'MARKDOWN',
+                  format: 'MARKDOWN_MINIMAL',
                   contents: { de: '^1^ Text with footnote' },
                   children: [
                     {
@@ -527,7 +531,7 @@ describe('listNumberDedupTransform', () => {
                   id: 'i2c',
                   number: null,
                   type: 'CONTENT' as const,
-                  format: 'MARKDOWN',
+                  format: 'MARKDOWN_MINIMAL',
                   contents: { de: '^2^ Absatz' },
                   children: [],
                 },
@@ -553,7 +557,7 @@ describe('listNumberDedupTransform', () => {
       expect(c.contents.de).toBe('Plain text only');
     });
 
-    it('keeps format MARKDOWN when other inline marks remain after stripping', () => {
+    it('keeps format MARKDOWN_MINIMAL when other inline marks remain after stripping', () => {
       const input = createDoc([
         supList([{ itemNumber: '1.', mdContent: '^1^ With *italic* text' }]),
       ]);
@@ -561,7 +565,7 @@ describe('listNumberDedupTransform', () => {
       const result = listNumberDedupTransform(input, 'de');
 
       const c = result.children[0] as ContentDocumentNode;
-      expect(c.format).toBe('MARKDOWN');
+      expect(c.format).toBe('MARKDOWN_MINIMAL');
       expect(c.contents.de).toBe('With *italic* text');
     });
   });

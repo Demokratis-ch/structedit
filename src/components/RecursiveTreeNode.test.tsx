@@ -207,8 +207,6 @@ describe('RecursiveTreeNode', () => {
         id: 'g',
         number: '2',
         type: 'CONTENT_GROUP',
-        format: 'TEXT',
-        contents: {},
         children: [],
       };
       const { getByText, container } = renderWithContext(
@@ -272,7 +270,7 @@ describe('RecursiveTreeNode', () => {
       expect(onNumberDoubleClick).toHaveBeenCalledWith(expect.any(Object), 'c-with-num');
     });
 
-    test('list node with null number renders a dashed placeholder badge', () => {
+    test('a list has no number, so it shows no number badge', () => {
       const node: ListDocumentNode = {
         id: 'list-no-num',
         number: null,
@@ -281,28 +279,8 @@ describe('RecursiveTreeNode', () => {
       };
       const { container } = renderWithContext(<RecursiveTreeNode node={node} depth={1} />);
 
-      const placeholder = container.querySelector('.border-dashed');
-      expect(placeholder).not.toBeNull();
-    });
-
-    test('list node with a number renders a solid badge', () => {
-      const onNumberDoubleClick = vi.fn();
-      const node: ListDocumentNode = {
-        id: 'list-with-num',
-        number: 'A.',
-        type: 'LIST',
-        children: [],
-      };
-      const { container } = renderWithContext(<RecursiveTreeNode node={node} depth={1} />, {
-        callbacks: { onNumberDoubleClick },
-      });
-
-      const badge = container.querySelector('.border-gray-300');
-      expect(badge).not.toBeNull();
-      expect(badge?.textContent).toBe('A.');
-      expect(badge?.classList.contains('border-dashed')).toBe(false);
-      fireEvent.doubleClick(badge!);
-      expect(onNumberDoubleClick).toHaveBeenCalledWith(expect.any(Object), 'list-with-num');
+      expect(container.querySelector('.border-dashed')).toBeNull();
+      expect(container.querySelector('.border-gray-300')).toBeNull();
     });
 
     test('footnote with a number renders a solid badge that is double-clickable', () => {

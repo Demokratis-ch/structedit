@@ -1,10 +1,12 @@
 import {
   type BlockDocumentNode,
-  type ContentBearingNodeType,
   canHaveFormat,
+  type DefaultSetNode,
+  type DocumentChildNode,
   type DocumentNode,
   type DocumentRootNode,
   type FootnoteDocumentNode,
+  hasContent,
   type ListItemDocumentNode,
   type NodeFormat,
   type ParentDocumentNode,
@@ -16,7 +18,7 @@ import type { FlattenedNode, NodePath } from '../types/editor';
  *
  * The `map` callback operates at the widened `DocumentNode[]` level so generic walkers and tree
  * transforms need not know which concrete parent they hold; the cast back to the exact child union
- * (`ListItemDocumentNode[]` / `FootnoteDocumentNode[]` / `BlockDocumentNode[]`) is asserted here,
+ * (`ListItemDocumentNode[]` / `FootnoteDocumentNode[]` / `DefaultSetNode[]` / …) is asserted here,
  * keyed off the runtime `type` discriminant. Every immutable children-rebuild routes through this
  * one helper rather than sprinkling casts at each call site — the cast trusts the callback to
  * return nodes valid for the parent (it can't be statically enforced once widened to `DocumentNode`).
@@ -29,9 +31,15 @@ export function withMappedChildren<T extends ParentDocumentNode>(
     case 'LIST':
       return { ...node, children: map(node.children) as ListItemDocumentNode[] };
     case 'CONTENT':
+    case 'TABLE':
+    case 'DEFINITION_LIST':
       return { ...node, children: map(node.children) as FootnoteDocumentNode[] };
+    case 'LIST_ITEM':
+    case 'CONTENT_GROUP':
+      return { ...node, children: map(node.children) as DefaultSetNode[] };
+    case 'DOCUMENT':
+      return { ...node, children: map(node.children) as DocumentChildNode[] };
     default:
-      // DOCUMENT | HEADING | LIST_ITEM all carry block-level children.
       return { ...node, children: map(node.children) as BlockDocumentNode[] };
   }
 }
@@ -110,8 +118,6 @@ export function updateChildrenAtPath(
   );
 }
 
-const CONTENT_BEARING_TYPES: ContentBearingNodeType[] = ['HEADING', 'CONTENT', 'FOOTNOTE', 'IMAGE'];
-
 /**
  * Change a content-bearing node's format. No-op when the target node is a container
  * (no format) or the chosen format isn't allowed for the node's type. Leaves
@@ -124,8 +130,7 @@ export function changeNodeFormat(
 ): DocumentRootNode {
   const node = getNodeAtPath(root, path);
   if (!node) return root;
-  if (!CONTENT_BEARING_TYPES.includes(node.type as ContentBearingNodeType)) return root;
-  if (!canHaveFormat(node.type as ContentBearingNodeType, format)) return root;
+  if (!hasContent(node.type) || !canHaveFormat(node.type, format)) return root;
   return updateNodeAtPath(root, path, (n) => ({ ...n, format }) as DocumentNode);
 }
 

@@ -504,7 +504,6 @@ it('opens a platform export with a table, a definition list and a content group 
   // Shape as emitted by the platform's JsonEnvelopeV1Serializer.
   const document = {
     id: 'root',
-    number: null,
     type: 'DOCUMENT',
     children: [
       {
@@ -516,26 +515,34 @@ it('opens a platform export with a table, a definition list and a content group 
         children: [
           {
             id: 't1',
-            number: '',
+            number: null,
             type: 'TABLE',
             contents: {
               de: '| Begriff | Bedeutung |\n| --- | --- |\n| Bund | Eidgenossenschaft |',
             },
             format: 'MARKDOWN',
+            children: [
+              {
+                id: 'f1',
+                number: '1',
+                type: 'FOOTNOTE',
+                contents: { de: 'Stand 2026.' },
+                format: 'MARKDOWN_MINIMAL',
+              },
+            ],
           },
           {
             id: 'd1',
-            number: '',
+            number: null,
             type: 'DEFINITION_LIST',
             contents: { de: 'Bund :: Eidgenossenschaft' },
             format: 'MARKDOWN',
+            children: [],
           },
           {
             id: 'g1',
             number: '2',
             type: 'CONTENT_GROUP',
-            contents: {},
-            format: 'TEXT',
             children: [
               {
                 id: 'c1',

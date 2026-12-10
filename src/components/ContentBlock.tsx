@@ -69,7 +69,7 @@ export const ContentBlock = memo(
     // when in display mode for a markdown-block format so a scoped stylesheet
     // can restore heading sizes, list markers, and link styling.
     const wantsMarkdownTypography =
-      disabled && (format === 'MARKDOWN' || format === 'MARKDOWN_INLINE');
+      disabled && (format === 'MARKDOWN' || format === 'MARKDOWN_MINIMAL');
     const finalClassName = wantsMarkdownTypography ? `${className} markdown-rendered` : className;
 
     // Editing always uses pre-wrap so user-typed `\n` shows as a real break.

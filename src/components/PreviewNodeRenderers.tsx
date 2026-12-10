@@ -60,7 +60,7 @@ export function PreviewNode({ node, language, headingDepth }: PreviewNodeProps) 
     case 'DEFINITION_LIST':
       return <DefinitionListNode node={node} language={language} />;
     case 'FOOTNOTE':
-      return null; // Footnotes are rendered by their parent content node
+      return null; // Footnotes are rendered by the node they belong to
     case 'IMAGE':
       return null;
     default:
@@ -162,13 +162,10 @@ export function ListItemNode({
   language: Language;
   headingDepth: number;
 }) {
-  const footnotes = node.children.filter((c) => c.type === 'FOOTNOTE');
-  const otherChildren = node.children.filter((c) => c.type !== 'FOOTNOTE');
-
   // Find the first content child to render inline with the marker
   const firstContent =
-    otherChildren.length > 0 && otherChildren[0].type === 'CONTENT' ? otherChildren[0] : null;
-  const remainingChildren = firstContent ? otherChildren.slice(1) : otherChildren;
+    node.children.length > 0 && node.children[0].type === 'CONTENT' ? node.children[0] : null;
+  const remainingChildren = firstContent ? node.children.slice(1) : node.children;
   const firstContentText = firstContent ? (firstContent.contents[language] ?? '') : '';
   const firstContentFootnotes = firstContent
     ? firstContent.children.filter((c) => c.type === 'FOOTNOTE')
@@ -196,7 +193,6 @@ export function ListItemNode({
       {remainingChildren.map((child) => (
         <PreviewNode key={child.id} node={child} language={language} headingDepth={headingDepth} />
       ))}
-      {footnotes.length > 0 && <FootnoteSection footnotes={footnotes} language={language} />}
     </div>
   );
 }
@@ -250,11 +246,13 @@ export function FootnoteSection({
 function TableNode({ node, language }: { node: TableDocumentNode; language: Language }) {
   const text = node.contents[language] ?? '';
   return (
-    <div className="my-2 flex items-baseline">
-      <NumberBadgeDisplay value={node.number} className="font-bold mr-1" />
-      <div className="flex-1 min-w-0 overflow-x-auto">
+    <div className="my-2">
+      <div className="overflow-x-auto">
         <MarkupBlock source={text} format={node.format} />
       </div>
+      {node.children.length > 0 && (
+        <FootnoteSection footnotes={node.children} language={language} />
+      )}
     </div>
   );
 }
@@ -268,9 +266,11 @@ function DefinitionListNode({
   language: Language;
 }) {
   return (
-    <div className="my-2 flex items-baseline">
-      <NumberBadgeDisplay value={node.number} className="font-bold mr-1" />
+    <div className="my-2">
       <MarkupBlock source={node.contents[language] ?? ''} format={node.format} />
+      {node.children.length > 0 && (
+        <FootnoteSection footnotes={node.children} language={language} />
+      )}
     </div>
   );
 }

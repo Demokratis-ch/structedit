@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { useResizable } from '../hooks/useResizable';
 import type { DocumentRootNode, Language } from '../types/document';
 import { getDocumentOutline } from '../utils/outline-utils';
-import { FootnoteSection, PreviewNode } from './PreviewNodeRenderers';
+import { PreviewNode } from './PreviewNodeRenderers';
 import { PreviewToc } from './PreviewToc';
 
 interface DocumentPreviewProps {
@@ -12,8 +12,6 @@ interface DocumentPreviewProps {
 }
 
 export function DocumentPreview({ document, language, onHeadingClick }: DocumentPreviewProps) {
-  const footnotes = document.children.filter((c) => c.type === 'FOOTNOTE');
-  const otherChildren = document.children.filter((c) => c.type !== 'FOOTNOTE');
   const outline = useMemo(() => getDocumentOutline(document, language), [document, language]);
   const resizable = useResizable({ defaultSize: 512, minSize: 200, maxSize: 800 });
 
@@ -40,10 +38,9 @@ export function DocumentPreview({ document, language, onHeadingClick }: Document
         style={{ fontFamily: "'Source Serif 4', serif" }}
       >
         <div className="max-w-3xl mx-auto">
-          {otherChildren.map((child) => (
+          {document.children.map((child) => (
             <PreviewNode key={child.id} node={child} language={language} headingDepth={1} />
           ))}
-          {footnotes.length > 0 && <FootnoteSection footnotes={footnotes} language={language} />}
         </div>
       </div>
     </div>

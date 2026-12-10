@@ -1,6 +1,6 @@
 import type {
-  BlockDocumentNode,
   ContentDocumentNode,
+  DocumentChildNode,
   DocumentNode,
   DocumentRootNode,
   HeadingDocumentNode,
@@ -54,7 +54,7 @@ export const romanSectionTransform: TreeTransform = (
     return root;
   }
 
-  const newChildren: BlockDocumentNode[] = [];
+  const newChildren: DocumentChildNode[] = [];
   let currentSection: HeadingDocumentNode | null = null;
 
   for (const child of root.children) {

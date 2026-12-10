@@ -1,5 +1,5 @@
 import type React from 'react';
-import { hasEditableText, type Language, type NodeFormat } from '../types/document';
+import { hasEditableText, hasNumber, type Language, type NodeFormat } from '../types/document';
 import type { TypeChangeTarget } from '../utils/tree-mutations';
 import type { TreeEditorHandle } from './useTreeEditor';
 
@@ -83,7 +83,7 @@ export function useKeyboardShortcuts({
       // source back with `el.textContent`, which emits no '\n' for block boundaries — so
       // the newline was silently lost the instant it was typed (issue #129).
       // `insertLineBreak` inserts a real '\n' text node that `textContent` preserves.
-      const NEWLINE_FORMATS: NodeFormat[] = ['NEWLINES', 'MARKDOWN_INLINE', 'MARKDOWN'];
+      const NEWLINE_FORMATS: NodeFormat[] = ['NEWLINES', 'MARKDOWN'];
       // Cmd/Ctrl+Enter always commits and exits — the explicit submit for multi-line formats
       // where a bare Enter inserts a newline (also honoured on single-line formats for
       // simplicity). A bare Enter submits single-line formats and inserts a break otherwise.
@@ -231,8 +231,8 @@ export function useKeyboardShortcuts({
     } else if (e.key === 'Enter' && lastSelectedId.current) {
       // Enter edit mode on the focused selected node (issue #136). Collapse to that single
       // node and edit — mirroring the double-click path (useSelection.handleNodeDoubleClick).
-      // Nodes with editable text get text edit (caret placed at the end); the rest (LIST /
-      // LIST_ITEM / CONTENT_GROUP) get number edit instead.
+      // Nodes with editable text get text edit (caret placed at the end); the numbered
+      // containers (LIST_ITEM / CONTENT_GROUP) get number edit instead. A LIST has neither.
       e.preventDefault();
       const id = lastSelectedId.current;
       const fn = flattenedNodes.find((f) => f.node.id === id);
@@ -243,7 +243,7 @@ export function useKeyboardShortcuts({
           if (isTextEdit) {
             store.setEditingNumberId(null);
             store.setEditingId(id);
-          } else if ('number' in fn.node) {
+          } else if (hasNumber(fn.node.type)) {
             store.setEditingId(null);
             store.setEditingNumberId(id);
           }

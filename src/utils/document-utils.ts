@@ -1,9 +1,9 @@
 import DOMPurify from 'dompurify';
 import {
-  type BlockDocumentNode,
   type ContentDocumentNode,
   DOC_TREE_VERSION,
   type DocTreeEnvelope,
+  type DocumentChildNode,
   type DocumentNode,
   type DocumentRootNode,
   type HeadingDocumentNode,
@@ -12,12 +12,7 @@ import {
   type ListItemDocumentNode,
   type NodeFormat,
 } from '../types/document';
-import {
-  hasInlineMarks,
-  hasOnlyAnchorMarks,
-  hasOnlyBreakMarks,
-  htmlToMarkdown,
-} from './format-render';
+import { hasInlineMarks, htmlToMarkdown } from './format-render';
 import { applySwissLegalTransforms } from './legal-transforms';
 
 export const generateId = () => Math.random().toString(36).substring(2, 9);
@@ -164,8 +159,9 @@ export const parseHtmlToTree = (
     return parentStack[parentStack.length - 1];
   };
 
-  const addChild = (node: BlockDocumentNode) => {
-    getCurrentParent().children.push(node);
+  const addChild = (node: DocumentChildNode) => {
+    // every block the parser emits may sit under the root and under a heading alike
+    (getCurrentParent().children as DocumentChildNode[]).push(node);
   };
 
   /**
@@ -183,12 +179,10 @@ export const parseHtmlToTree = (
 
   /**
    * Pick the per-node default format (design D8):
-   *   heading → NEWLINES when only `<br>` is present (no inline marks, no anchor)
-   *             → TEXT when only an anchor is present (links can't render under MARKDOWN_MINIMAL)
-   *             → MARKDOWN_MINIMAL when an inline mark is present (any `<br>` is dropped:
-   *               MARKDOWN_MINIMAL is single-line per the platform spec)
-   *             → TEXT otherwise
-   *   content/footnote → MARKDOWN when any inline mark, `<br>`, or anchor is present.
+   *   heading/content/footnote → MARKDOWN_MINIMAL when an inline mark or a link is present,
+   *                              TEXT otherwise. Both are single-line, so a `<br>` becomes a
+   *                              space either way. (NEWLINES is allowed on CONTENT but is not
+   *                              meant for primary documents, so the importer never picks it.)
    *   image → always TEXT.
    */
   const chooseFormat = (
@@ -196,13 +190,7 @@ export const parseHtmlToTree = (
     rawHtml: string
   ): NodeFormat => {
     if (nodeType === 'IMAGE') return 'TEXT';
-    if (!hasInlineMarks(rawHtml)) return 'TEXT';
-    if (nodeType === 'HEADING') {
-      if (hasOnlyAnchorMarks(rawHtml)) return 'TEXT';
-      if (hasOnlyBreakMarks(rawHtml)) return 'NEWLINES';
-      return 'MARKDOWN_MINIMAL';
-    }
-    return 'MARKDOWN';
+    return hasInlineMarks(rawHtml) ? 'MARKDOWN_MINIMAL' : 'TEXT';
   };
 
   /**

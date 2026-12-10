@@ -263,28 +263,31 @@ describe('ListItemNode', () => {
   });
 });
 
-test('PreviewNode renders a table after its number, horizontally scrollable', () => {
+test('PreviewNode renders a table, horizontally scrollable, followed by its footnotes', () => {
   const node: TableDocumentNode = {
     id: 't',
-    number: 'Tab. 1',
+    number: null,
     type: 'TABLE',
     format: 'MARKDOWN',
     contents: { de: '| a | b |\n| - | - |\n| 1 | 2 |' },
+    children: [
+      { id: 'f', number: '1', type: 'FOOTNOTE', format: 'TEXT', contents: { de: 'Table note.' } },
+    ],
   };
   const { container } = render(<PreviewNode node={node} language="de" headingDepth={1} />);
-  expect(container.textContent?.trim().startsWith('Tab. 1')).toBe(true);
   expect(container.querySelector('.overflow-x-auto table td')?.textContent).toBe('1');
+  expect(screen.getByText('Table note.')).toBeInTheDocument();
 });
 
-test('PreviewNode renders a definition list after its number', () => {
+test('PreviewNode renders a definition list', () => {
   const node: DefinitionListDocumentNode = {
     id: 'd',
-    number: '1',
+    number: null,
     type: 'DEFINITION_LIST',
     format: 'MARKDOWN',
     contents: { de: 'Bund :: Eidgenossenschaft' },
+    children: [],
   };
   const { container } = render(<PreviewNode node={node} language="de" headingDepth={1} />);
-  expect(container.textContent?.trim().startsWith('1')).toBe(true);
   expect(container.querySelector('dl')?.innerHTML).toBe('<dt>Bund</dt><dd>Eidgenossenschaft</dd>');
 });

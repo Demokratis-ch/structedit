@@ -930,22 +930,22 @@ describe('nested lists', () => {
 describe('changeNodeFormat', () => {
   test('updates format on a content node', () => {
     const doc = createTestDocument();
-    const updated = changeNodeFormat(doc, [0, 0], 'MARKDOWN');
+    const updated = changeNodeFormat(doc, [0, 0], 'NEWLINES');
     const node = getNodeAtPath(updated, [0, 0]) as ContentDocumentNode;
-    expect(node.format).toBe('MARKDOWN');
+    expect(node.format).toBe('NEWLINES');
   });
 
   test('leaves contents untouched', () => {
     const doc = createTestDocument();
     const before = getNodeAtPath(doc, [0, 0]) as ContentDocumentNode;
-    const updated = changeNodeFormat(doc, [0, 0], 'MARKDOWN');
+    const updated = changeNodeFormat(doc, [0, 0], 'NEWLINES');
     const after = getNodeAtPath(updated, [0, 0]) as ContentDocumentNode;
     expect(after.contents).toEqual(before.contents);
   });
 
   test('returns a new tree (immutability)', () => {
     const doc = createTestDocument();
-    const updated = changeNodeFormat(doc, [0, 0], 'MARKDOWN');
+    const updated = changeNodeFormat(doc, [0, 0], 'NEWLINES');
     expect(updated).not.toBe(doc);
   });
 
