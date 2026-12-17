@@ -144,6 +144,8 @@ export const RecursiveTreeNode = memo<RecursiveTreeNodeProps>(
           return 'text-base leading-7 text-gray-600';
         case 'FOOTNOTE':
           return 'text-base text-sm text-gray-600 border border-dashed border-gray-500 rounded';
+        case 'READONLY':
+          return 'text-base leading-7 text-gray-500 italic';
         default:
           return 'text-base leading-7 text-gray-600';
       }

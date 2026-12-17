@@ -62,7 +62,8 @@ export type ContentBearingNodeType =
   | 'FOOTNOTE'
   | 'IMAGE'
   | 'TABLE'
-  | 'DEFINITION_LIST';
+  | 'DEFINITION_LIST'
+  | 'READONLY';
 
 /**
  * The tree root. There is exactly one per document, and — unlike every other node type — it
@@ -135,6 +136,20 @@ export interface ImageDocumentNode {
   format: NodeFormat;
 }
 
+/**
+ * A read-only block: text that is part of the document but takes no contributions on the
+ * platform (no remarks, no proposals) — a cross-reference, an explanatory note. Here it is
+ * edited like any other text. A leaf without a number; the one type besides tables and
+ * definition lists that may hold full Markdown.
+ */
+export interface ReadonlyDocumentNode {
+  id: string;
+  number: null;
+  type: 'READONLY';
+  contents: LocalizedText;
+  format: NodeFormat;
+}
+
 /** A table. `contents` is a Markdown pipe table; its children are its footnotes. No number. */
 export interface TableDocumentNode {
   id: string;
@@ -181,19 +196,21 @@ export type DocumentNode =
   | ImageDocumentNode
   | TableDocumentNode
   | DefinitionListDocumentNode
+  | ReadonlyDocumentNode
   | ContentGroupDocumentNode;
 
 /**
  * The *default set*: the blocks every body container may hold. It is the whole `children`
  * element type of `LIST_ITEM` and `CONTENT_GROUP`, and part of that of `DOCUMENT` and `HEADING`.
- * (On the platform the set also has MAP and READONLY, which StructEdit does not know.)
+ * (On the platform the set also has MAP, which StructEdit does not know.)
  */
 export type DefaultSetNode =
   | ListDocumentNode
   | ContentDocumentNode
   | ImageDocumentNode
   | TableDocumentNode
-  | DefinitionListDocumentNode;
+  | DefinitionListDocumentNode
+  | ReadonlyDocumentNode;
 
 /** The nodes allowed directly under `DOCUMENT`: the default set plus the structural blocks. */
 export type DocumentChildNode = HeadingDocumentNode | ContentGroupDocumentNode | DefaultSetNode;
@@ -271,6 +288,7 @@ export const ALLOWED_FORMATS: Record<ContentBearingNodeType, NodeFormat[]> = {
   IMAGE: ['TEXT'],
   TABLE: ['MARKDOWN'],
   DEFINITION_LIST: ['MARKDOWN'],
+  READONLY: ['MARKDOWN', 'MARKDOWN_MINIMAL', 'TEXT', 'NEWLINES'],
 };
 
 /** Default format assigned to each content-bearing node type at creation/import. */
@@ -281,6 +299,7 @@ export const DEFAULT_FORMAT: Record<ContentBearingNodeType, NodeFormat> = {
   IMAGE: 'TEXT',
   TABLE: 'MARKDOWN',
   DEFINITION_LIST: 'MARKDOWN',
+  READONLY: 'MARKDOWN',
 };
 
 /**
@@ -298,7 +317,7 @@ export const HAS_NUMBER: readonly DocumentNode['type'][] = [
 export const DOC_TREE_VERSION = 1 as const;
 
 /** The default set of child types, see {@link DefaultSetNode}. */
-const DEFAULT_SET = ['LIST', 'CONTENT', 'TABLE', 'DEFINITION_LIST', 'IMAGE'] as const;
+const DEFAULT_SET = ['LIST', 'CONTENT', 'TABLE', 'DEFINITION_LIST', 'IMAGE', 'READONLY'] as const;
 
 /**
  * Mapping of parent types to their allowed child types; a type that is not listed is a leaf and

@@ -814,3 +814,70 @@ describe('changeNodeTypeInDoc — DEFINITION_LIST', () => {
     expect(changeNodeTypeInDoc(d, idx(d), 'li1', 'DEFINITION_LIST')).toBeNull();
   });
 });
+
+describe('changeNodeTypeInDoc — READONLY', () => {
+  test('a paragraph becomes a read-only block: number dropped, format kept', () => {
+    const c: ContentDocumentNode = {
+      ...content('p1', 'Siehe *auch* Art. 3', '2'),
+      format: 'MARKDOWN_MINIMAL',
+    };
+    const d = doc([c]);
+    const result = changeNodeTypeInDoc(d, idx(d), 'p1', 'READONLY')!;
+    expect(result.children).toEqual([
+      {
+        id: 'p1',
+        number: null,
+        type: 'READONLY',
+        format: 'MARKDOWN_MINIMAL',
+        contents: { de: 'Siehe *auch* Art. 3' },
+      },
+    ]);
+    expect(isValidDocument(result)).toBe(true);
+  });
+
+  test('a read-only block is a leaf: footnotes are lifted where the parent takes them', () => {
+    const c: ContentDocumentNode = { ...content('p1', 'x'), children: [footnote('f1', 'n')] };
+    const underHeading = doc([{ ...heading('h1', 'H'), children: [c] }]);
+    const result = changeNodeTypeInDoc(underHeading, idx(underHeading), 'p1', 'READONLY')!;
+    expect((result.children[0] as HeadingDocumentNode).children.map((n) => n.type)).toEqual([
+      'READONLY',
+      'FOOTNOTE',
+    ]);
+    expect(isValidDocument(result)).toBe(true);
+
+    // the document root takes no footnote, so there the change is refused
+    const atRoot = doc([c]);
+    expect(changeNodeTypeInDoc(atRoot, idx(atRoot), 'p1', 'READONLY')).toBeNull();
+  });
+
+  test('a read-only block becomes a paragraph, its full Markdown reduced to what a paragraph takes', () => {
+    const d = doc([
+      {
+        id: 'r1',
+        number: null,
+        type: 'READONLY',
+        format: 'MARKDOWN',
+        contents: { de: 'Siehe auch: [Frage](https://x.ch)' },
+      },
+    ]);
+    const result = changeNodeTypeInDoc(d, idx(d), 'r1', 'CONTENT')!;
+    expect(result.children[0]).toEqual({
+      id: 'r1',
+      number: null,
+      type: 'CONTENT',
+      format: 'TEXT',
+      contents: { de: 'Siehe auch: [Frage](https://x.ch)' },
+      children: [],
+    });
+    expect(isValidDocument(result)).toBe(true);
+  });
+
+  test('is refused for a list item and for a block that already is one', () => {
+    const d = doc([
+      list('l1', [listItem('li1', 'x', 'a.')]),
+      { id: 'r1', number: null, type: 'READONLY', format: 'TEXT', contents: { de: 'x' } },
+    ]);
+    expect(changeNodeTypeInDoc(d, idx(d), 'li1', 'READONLY')).toBeNull();
+    expect(changeNodeTypeInDoc(d, idx(d), 'r1', 'READONLY')).toBeNull();
+  });
+});

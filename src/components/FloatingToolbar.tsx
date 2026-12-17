@@ -8,6 +8,7 @@ import {
   Italic,
   List,
   ListOrdered,
+  Lock,
   Merge,
   SortAsc,
   Strikethrough,
@@ -30,7 +31,8 @@ type ToolbarBlockType =
   | 'abc'
   | 'FOOTNOTE'
   | 'TABLE'
-  | 'DEFINITION_LIST';
+  | 'DEFINITION_LIST'
+  | 'READONLY';
 // Type used purely to drive the format selector — accepts every content-bearing node type
 // (the toolbar buttons themselves still use ToolbarBlockType for type changes).
 type SelectorNodeType = ToolbarBlockType | 'IMAGE';
@@ -80,6 +82,7 @@ const FORMATTABLE_TYPES: ContentBearingNodeType[] = [
   'IMAGE',
   'TABLE',
   'DEFINITION_LIST',
+  'READONLY',
 ];
 
 export function FloatingToolbar({
@@ -199,6 +202,13 @@ export function FloatingToolbar({
         title="Definition List (D)"
       >
         <BookA size={18} />
+      </button>
+      <button
+        onClick={() => onUpdateType('READONLY')}
+        className={typeButtonClass('READONLY')}
+        title="Read-only block (R)"
+      >
+        <Lock size={18} />
       </button>
 
       {showFormatSelector && (

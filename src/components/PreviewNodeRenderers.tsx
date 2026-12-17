@@ -5,6 +5,7 @@ import type {
   ListDocumentNode,
   ListItemDocumentNode,
   NodeFormat,
+  ReadonlyDocumentNode,
   TableDocumentNode,
 } from '../types/document';
 import { renderContent } from '../utils/format-render';
@@ -59,6 +60,8 @@ export function PreviewNode({ node, language, headingDepth }: PreviewNodeProps) 
       return <TableNode node={node} language={language} />;
     case 'DEFINITION_LIST':
       return <DefinitionListNode node={node} language={language} />;
+    case 'READONLY':
+      return <ReadonlyNode node={node} language={language} />;
     case 'FOOTNOTE':
       return null; // Footnotes are rendered by the node they belong to
     case 'IMAGE':
@@ -239,6 +242,22 @@ export function FootnoteSection({
         })}
       </div>
     </details>
+  );
+}
+
+/** A read-only block: text like a paragraph's, without a number, in any of the formats. */
+function ReadonlyNode({ node, language }: { node: ReadonlyDocumentNode; language: Language }) {
+  const text = node.contents[language] ?? '';
+  return (
+    <div className="my-1 leading-relaxed">
+      {isBlockFormat(node.format) ? (
+        <MarkupBlock source={text} format={node.format} />
+      ) : (
+        <p>
+          <MarkupSpan source={text} format={node.format} />
+        </p>
+      )}
+    </div>
   );
 }
 

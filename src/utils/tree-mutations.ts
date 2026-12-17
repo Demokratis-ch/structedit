@@ -12,6 +12,7 @@ import type {
   ListItemDocumentNode,
   NodeFormat,
   ParentType,
+  ReadonlyDocumentNode,
   TableDocumentNode,
 } from '../types/document';
 import { canBeChildOf, canHaveFormat, DEFAULT_FORMAT } from '../types/document';
@@ -49,7 +50,8 @@ export type TypeChangeTarget =
   | 'LIST'
   | 'FOOTNOTE'
   | 'TABLE'
-  | 'DEFINITION_LIST';
+  | 'DEFINITION_LIST'
+  | 'READONLY';
 
 // Most → least permissive. Used to pick the resulting format when merging.
 const FORMAT_RANK: Record<NodeFormat, number> = {
@@ -597,7 +599,8 @@ const hasContents = (
   | HeadingDocumentNode
   | ContentDocumentNode
   | TableDocumentNode
-  | DefinitionListDocumentNode => {
+  | DefinitionListDocumentNode
+  | ReadonlyDocumentNode => {
   return 'contents' in node;
 };
 
@@ -709,8 +712,14 @@ export const changeNodeTypeInDoc = (
         number: getNumberForStyle(style, indexInParent),
       }));
     }
-    if (targetType === 'FOOTNOTE' || targetType === 'TABLE' || targetType === 'DEFINITION_LIST') {
-      // list_item cannot be converted to a footnote or a structured block directly
+    if (
+      targetType === 'FOOTNOTE' ||
+      targetType === 'TABLE' ||
+      targetType === 'DEFINITION_LIST' ||
+      targetType === 'READONLY'
+    ) {
+      // list_item cannot be converted to a footnote, a structured block or a read-only block
+      // directly
       return null;
     }
     // Extract from list and convert
@@ -786,6 +795,25 @@ export const changeNodeTypeInDoc = (
 
     return liftOthers(
       updateNodeAtPath(doc, path, () => footnote),
+      null
+    );
+  }
+
+  // Handle conversion to a read-only block: a leaf without a number, so all children are lifted
+  // and the number is dropped. It takes every format, so the text renders as it did.
+  if (targetType === 'READONLY') {
+    if (node.type === 'READONLY' || !canLiftOthers(null)) return null;
+
+    const readonly: ReadonlyDocumentNode = {
+      id: node.id,
+      number: null,
+      type: 'READONLY',
+      format: carryFormatOrDefault(node.format, 'READONLY'),
+      contents: node.contents,
+    };
+
+    return liftOthers(
+      updateNodeAtPath(doc, path, () => readonly),
       null
     );
   }

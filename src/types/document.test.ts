@@ -5,6 +5,7 @@ import {
   type ContentDocumentNode,
   type ContentGroupDocumentNode,
   canBeChildOf,
+  canHaveChildren,
   canHaveFormat,
   DEFAULT_FORMAT,
   type DefaultSetNode,
@@ -29,6 +30,7 @@ import {
   type NodeFormat,
   type NumberedDocumentNode,
   type ParentDocumentNode,
+  type ReadonlyDocumentNode,
   type TableDocumentNode,
 } from './document';
 
@@ -66,7 +68,7 @@ type _TypeAssertions = [
   // A content group has no text of its own.
   Expect<Equal<HasKey<ContentGroupDocumentNode, 'contents'>, false>>,
   Expect<Equal<HasKey<ContentGroupDocumentNode, 'format'>, false>>,
-  // `DocumentNode` is the union of all ten per-type interfaces.
+  // `DocumentNode` is the union of all eleven per-type interfaces.
   Expect<
     Equal<
       DocumentNode,
@@ -79,6 +81,7 @@ type _TypeAssertions = [
       | ImageDocumentNode
       | TableDocumentNode
       | DefinitionListDocumentNode
+      | ReadonlyDocumentNode
       | ContentGroupDocumentNode
     >
   >,
@@ -104,6 +107,7 @@ type _TypeAssertions = [
       | ImageDocumentNode
       | TableDocumentNode
       | DefinitionListDocumentNode
+      | ReadonlyDocumentNode
     >
   >,
   Expect<Equal<DocumentChildNode, HeadingDocumentNode | ContentGroupDocumentNode | DefaultSetNode>>,
@@ -119,12 +123,17 @@ type _TypeAssertions = [
       | ImageDocumentNode
       | TableDocumentNode
       | DefinitionListDocumentNode
+      | ReadonlyDocumentNode
       | ContentGroupDocumentNode
     >
   >,
   Expect<
-    Equal<Exclude<DocumentNode, ParentDocumentNode>, FootnoteDocumentNode | ImageDocumentNode>
+    Equal<
+      Exclude<DocumentNode, ParentDocumentNode>,
+      FootnoteDocumentNode | ImageDocumentNode | ReadonlyDocumentNode
+    >
   >,
+  Expect<Equal<ReadonlyDocumentNode['number'], null>>,
 ];
 
 describe('Document validation', () => {
@@ -947,6 +956,7 @@ describe('NodeFormat — type and tables', () => {
       IMAGE: ['TEXT'],
       TABLE: ['MARKDOWN'],
       DEFINITION_LIST: ['MARKDOWN'],
+      READONLY: ['MARKDOWN', 'MARKDOWN_MINIMAL', 'TEXT', 'NEWLINES'],
     });
   });
 
@@ -1525,13 +1535,13 @@ describe('findDocumentViolations', () => {
   it('reports unknown types, duplicate ids and a missing id', () => {
     const messages = findDocumentViolations(
       doc([
-        { id: 'x', number: null, type: 'READONLY', children: [] },
+        { id: 'x', number: null, type: 'MAP', children: [] },
         content({ id: 'dup' }),
         content({ id: 'dup' }),
         content({ id: undefined }),
       ])
     ).map((v) => v.message);
-    expect(messages).toEqual(['unknown node type "READONLY"', 'duplicate id "dup"', 'missing id']);
+    expect(messages).toEqual(['unknown node type "MAP"', 'duplicate id "dup"', 'missing id']);
   });
 
   it('a root that is not a DOCUMENT is one violation', () => {
@@ -1540,6 +1550,54 @@ describe('findDocumentViolations', () => {
     ]);
     expect(findDocumentViolations(null)).toEqual([
       { path: 'document', message: 'the root must be a DOCUMENT' },
+    ]);
+  });
+});
+
+describe('READONLY', () => {
+  const readonly = (extra: Record<string, unknown> = {}) => ({
+    id: 'r1',
+    number: null,
+    type: 'READONLY',
+    format: 'MARKDOWN',
+    contents: { de: 'Siehe auch: [Frage zum Thema](https://example.com)' },
+    ...extra,
+  });
+  const under = (parent: Record<string, unknown>) => ({
+    id: 'root',
+    type: 'DOCUMENT',
+    children: [parent],
+  });
+
+  it('goes wherever the default set goes', () => {
+    for (const parent of ['DOCUMENT', 'HEADING', 'LIST_ITEM', 'CONTENT_GROUP'] as const) {
+      expect(canBeChildOf('READONLY', parent)).toBe(true);
+    }
+    for (const parent of ['LIST', 'CONTENT', 'TABLE', 'DEFINITION_LIST'] as const) {
+      expect(canBeChildOf('READONLY', parent)).toBe(false);
+    }
+    expect(isValidDocument({ id: 'root', type: 'DOCUMENT', children: [readonly()] })).toBe(true);
+    expect(
+      isValidDocument(
+        under({ id: 'g', number: '1', type: 'CONTENT_GROUP', children: [readonly()] })
+      )
+    ).toBe(true);
+  });
+
+  it('takes every format, full Markdown first', () => {
+    expect(ALLOWED_FORMATS.READONLY).toEqual(['MARKDOWN', 'MARKDOWN_MINIMAL', 'TEXT', 'NEWLINES']);
+    expect(DEFAULT_FORMAT.READONLY).toBe('MARKDOWN');
+  });
+
+  it('is a leaf without a number', () => {
+    expect(hasNumber('READONLY')).toBe(false);
+    expect(canHaveChildren('READONLY')).toBe(false);
+    const doc = (node: unknown) => ({ id: 'root', type: 'DOCUMENT', children: [node] });
+    expect(findDocumentViolations(doc(readonly({ number: '1' }))).map((v) => v.message)).toEqual([
+      'a READONLY has no number, expected null',
+    ]);
+    expect(findDocumentViolations(doc(readonly({ children: [] }))).map((v) => v.message)).toEqual([
+      'a READONLY is a leaf, so it must not have children',
     ]);
   });
 });

@@ -291,3 +291,21 @@ test('PreviewNode renders a definition list', () => {
   const { container } = render(<PreviewNode node={node} language="de" headingDepth={1} />);
   expect(container.querySelector('dl')?.innerHTML).toBe('<dt>Bund</dt><dd>Eidgenossenschaft</dd>');
 });
+
+test('PreviewNode renders a read-only block in its format, without a number', () => {
+  const { container } = render(
+    <PreviewNode
+      node={{
+        id: 'r',
+        number: null,
+        type: 'READONLY',
+        format: 'MARKDOWN',
+        contents: { de: 'Siehe auch: [Frage zum Thema](https://example.com/q)' },
+      }}
+      language="de"
+      headingDepth={1}
+    />
+  );
+  expect(container.querySelector('a')?.getAttribute('href')).toBe('https://example.com/q');
+  expect(container.textContent).toContain('Siehe auch: Frage zum Thema');
+});

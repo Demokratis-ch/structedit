@@ -108,6 +108,31 @@ describe('FloatingToolbar — format selector options', () => {
     expect(values).toEqual(['TEXT']);
   });
 
+  test('lists every format for a read-only block, full Markdown first', () => {
+    render(
+      <FloatingToolbar
+        {...baseProps}
+        selectedCount={1}
+        selectedNodeType="READONLY"
+        selectedNodeFormat="MARKDOWN"
+      />
+    );
+    const select = screen.getByTestId('format-selector') as HTMLSelectElement;
+    expect(Array.from(select.options).map((o) => o.value)).toEqual([
+      'MARKDOWN',
+      'MARKDOWN_MINIMAL',
+      'TEXT',
+      'NEWLINES',
+    ]);
+  });
+
+  test('the read-only button asks for the READONLY type', () => {
+    const onUpdateType = vi.fn();
+    render(<FloatingToolbar {...baseProps} selectedCount={1} onUpdateType={onUpdateType} />);
+    fireEvent.click(screen.getByTitle('Read-only block (R)'));
+    expect(onUpdateType).toHaveBeenCalledWith('READONLY');
+  });
+
   test.each(['TABLE', 'DEFINITION_LIST'] as const)('lists only MARKDOWN for a %s', (type) => {
     render(
       <FloatingToolbar

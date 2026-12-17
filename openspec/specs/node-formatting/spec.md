@@ -15,7 +15,7 @@ The system SHALL define exactly four formatting levels — `TEXT`, `NEWLINES`, `
 - **THEN** it follows the per-level contract: `TEXT` strips newlines and escapes; `NEWLINES` escapes and converts `\n` to `<br>`; `MARKDOWN_MINIMAL` is single-line and supports only bold/italic/strike/sup/sub and links, inline `[label](url)` and reference style `[label][ref]` with its `[ref]: url` definition (newlines are collapsed to a space, never preserved as `<br>`; no bare HTML); `MARKDOWN` supports full CommonMark + GFM (paragraphs, lists, tables, strikethrough, autolinks) **with bare HTML disabled — raw `<tag>…</tag>` in source is dropped, not rendered**, and renders a single `\n` as a `<br>` line break (`marked` runs with `breaks: true` for MARKDOWN)
 
 ### Requirement: Every content-bearing node carries a required format field
-The system SHALL require a `format: NodeFormat` field on every node whose type can hold `contents` (`heading`, `content`, `footnote`, `image`, `table`, `definition_list`). Container-only nodes (`document`, `content_group`, `list`, `list_item`) SHALL carry neither `contents` nor a format. `isValidNode` and `isValidDocument` SHALL reject any tree that violates these rules.
+The system SHALL require a `format: NodeFormat` field on every node whose type can hold `contents` (`heading`, `content`, `footnote`, `image`, `table`, `definition_list`, `readonly`). Container-only nodes (`document`, `content_group`, `list`, `list_item`) SHALL carry neither `contents` nor a format. `isValidNode` and `isValidDocument` SHALL reject any tree that violates these rules.
 
 #### Scenario: Content node without format is invalid
 - **WHEN** `isValidNode` is given a node of type `content` that has no `format` field
@@ -30,7 +30,7 @@ The system SHALL require a `format: NodeFormat` field on every node whose type c
 - **THEN** it returns `true`
 
 ### Requirement: Per-type allowed-format restrictions are enforced
-The system SHALL restrict each content-bearing node type to a fixed set of allowed formats and SHALL expose `canHaveFormat(nodeType, format)` as the single source of truth used by validation, the renderer, and the UI. The allow-lists are the Demokratis platform's DocNode type rules: `content` → `TEXT|NEWLINES|MARKDOWN_MINIMAL`; `heading` → `TEXT|MARKDOWN_MINIMAL`; `footnote` → `TEXT|MARKDOWN_MINIMAL`; `image` → `TEXT`; `table` → `MARKDOWN`; `definition_list` → `MARKDOWN`.
+The system SHALL restrict each content-bearing node type to a fixed set of allowed formats and SHALL expose `canHaveFormat(nodeType, format)` as the single source of truth used by validation, the renderer, and the UI. The allow-lists are the Demokratis platform's DocNode type rules: `content` → `TEXT|NEWLINES|MARKDOWN_MINIMAL`; `heading` → `TEXT|MARKDOWN_MINIMAL`; `footnote` → `TEXT|MARKDOWN_MINIMAL`; `image` → `TEXT`; `table` → `MARKDOWN`; `definition_list` → `MARKDOWN`; `readonly` → `MARKDOWN|MARKDOWN_MINIMAL|TEXT|NEWLINES`.
 
 #### Scenario: Heading with MARKDOWN is rejected
 - **WHEN** `isValidNode` is given a `heading` node with `format: 'MARKDOWN'`
@@ -45,7 +45,7 @@ The system SHALL restrict each content-bearing node type to a fixed set of allow
 - **THEN** it returns `false`, as does `canHaveFormat('content', 'MARKDOWN')`, while `canHaveFormat('table', 'MARKDOWN')` returns `true`
 
 ### Requirement: New nodes receive a sensible default format
-The system SHALL assign each newly created content-bearing node a default format equal to `TEXT` for `heading`, `content`, `footnote`, and `image`, and `MARKDOWN` for `table` and `definition_list`. Tree-construction helpers (`addNodeAfter`, `addNodeBefore`, type-change operations) SHALL populate the field at creation; no code path SHALL produce a content-bearing node with `format` undefined.
+The system SHALL assign each newly created content-bearing node a default format equal to `TEXT` for `heading`, `content`, `footnote`, and `image`, and `MARKDOWN` for `table`, `definition_list` and `readonly`. Tree-construction helpers (`addNodeAfter`, `addNodeBefore`, type-change operations) SHALL populate the field at creation; no code path SHALL produce a content-bearing node with `format` undefined.
 
 #### Scenario: addNodeAfter creates a content node with default format TEXT
 - **WHEN** the user invokes `addNodeAfter` next to a `content` node

@@ -191,6 +191,9 @@ export function useKeyboardShortcuts({
       case 'DEFINITION_LIST':
         targetType = 'DEFINITION_LIST';
         break;
+      case 'READONLY':
+        targetType = 'READONLY';
+        break;
       default:
         return;
     }
@@ -298,6 +301,7 @@ export function useKeyboardShortcuts({
         f: 'FOOTNOTE',
         b: 'TABLE',
         d: 'DEFINITION_LIST',
+        r: 'READONLY',
       };
       const toolbarType = shortcutMap[key];
       if (toolbarType) {
