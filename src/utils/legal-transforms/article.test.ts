@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { HeadingDocumentNode } from '../../types/document';
+import { type HeadingDocumentNode, isValidDocument } from '../../types/document';
 import { articleTransform } from './article';
 import { content, createDoc, heading, list } from './test-helpers';
 
@@ -239,5 +239,34 @@ describe('articleTransform', () => {
 
     const article = result.children[0] as HeadingDocumentNode;
     expect(article.children).toHaveLength(3);
+  });
+
+  it('leaves an article reference inside a list item alone (a list item holds no heading)', () => {
+    const input = createDoc([
+      content('Art. 1 Title'),
+      list([{ number: 'a.', content: 'Art. 33 Abs. 8 Bst. m' }]),
+    ]);
+
+    const result = articleTransform(input, 'de');
+
+    expect(result.children.map((c) => c.type)).toEqual(['HEADING', 'LIST']);
+    expect(result.children[1]).toEqual(input.children[1]);
+    expect(isValidDocument(result)).toBe(true);
+  });
+
+  it('keeps the footnotes of a paragraph it turns into a heading', () => {
+    const note = {
+      id: 'f1',
+      number: '1',
+      type: 'FOOTNOTE' as const,
+      format: 'TEXT' as const,
+      contents: { de: 'SR 101' },
+    };
+    const input = createDoc([{ ...content('Art. 1 Title'), children: [note] }]);
+
+    const result = articleTransform(input, 'de');
+
+    expect((result.children[0] as HeadingDocumentNode).children).toEqual([note]);
+    expect(isValidDocument(result)).toBe(true);
   });
 });

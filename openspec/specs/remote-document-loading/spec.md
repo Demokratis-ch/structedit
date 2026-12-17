@@ -72,6 +72,17 @@ produce different messages.
 - **THEN** an "unsupported format" / "couldn't read the document" message is shown and the editor is
   not opened
 
+#### Scenario: A DocTree envelope that breaks the type rules says where
+
+- **WHEN** the fetch returns a DocTree JSON envelope whose document breaks the DocNode type rules
+  (a type under a parent that may not hold it, a format the type does not allow, a number or
+  contents on a type without one, …)
+- **THEN** the "couldn't read the document" message is shown together with the first five
+  violations, each naming the node by its ancestors and the rule it breaks (for example
+  `HEADING Art. 3 › CONTENT "Der Risotto wird…": format MARKDOWN is not allowed on CONTENT
+  (allowed: TEXT, NEWLINES, MARKDOWN_MINIMAL)`), and a count of any further ones; the editor is
+  not opened
+
 #### Scenario: Every error surface offers a path to upload
 
 - **WHEN** any `loadFile` error message is shown

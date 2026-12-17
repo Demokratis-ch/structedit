@@ -57,17 +57,67 @@ describe('renderContent — NEWLINES', () => {
 });
 
 describe('renderContent — MARKDOWN_MINIMAL', () => {
-  it('renders bold, italic, strike, sup, sub but not links', () => {
-    const html = renderContent('**a** *b* ~~c~~ ^d^ ~e~ [link](x)', 'MARKDOWN_MINIMAL');
+  it('renders bold, italic, strike, sup and sub', () => {
+    const html = renderContent('**a** *b* ~~c~~ ^d^ ~e~', 'MARKDOWN_MINIMAL');
     expect(html).toContain('<strong>a</strong>');
     expect(html).toContain('<em>b</em>');
     // strike may render as <s> or <del>
     expect(html).toMatch(/<s>c<\/s>|<del>c<\/del>/);
     expect(html).toContain('<sup>d</sup>');
     expect(html).toContain('<sub>e</sub>');
-    // link should be plain literal text
-    expect(html).toContain('[link](x)');
-    expect(html).not.toContain('<a');
+  });
+
+  describe('links', () => {
+    it('renders an inline link', () => {
+      expect(renderContent('see [the site](https://demokratis.ch) now', 'MARKDOWN_MINIMAL')).toBe(
+        'see <a href="https://demokratis.ch">the site</a> now'
+      );
+    });
+
+    it('drops the title of an inline link', () => {
+      expect(renderContent('[site](https://demokratis.ch "Demokratis")', 'MARKDOWN_MINIMAL')).toBe(
+        '<a href="https://demokratis.ch">site</a>'
+      );
+    });
+
+    it('renders reference-style links and hides their definitions', () => {
+      const source =
+        'see [Art. 2][a2], [the site][] and [SR 101]\n\n[a2]: https://example.com/art-2\n[The Site]: https://demokratis.ch\n[sr 101]: <https://example.com/sr101> "Bundesverfassung"';
+      expect(renderContent(source, 'MARKDOWN_MINIMAL')).toBe(
+        'see <a href="https://example.com/art-2">Art. 2</a>, <a href="https://demokratis.ch">the site</a> and <a href="https://example.com/sr101">SR 101</a>'
+      );
+    });
+
+    it('leaves a reference without a definition as literal text', () => {
+      expect(renderContent('see [Art. 2][a2] and [note]', 'MARKDOWN_MINIMAL')).toBe(
+        'see [Art. 2][a2] and [note]'
+      );
+    });
+
+    it('applies marks inside the link text and around the link, never inside the URL', () => {
+      expect(
+        renderContent('**see** [*Art.* 2](https://example.com/a*b*c~d~e)', 'MARKDOWN_MINIMAL')
+      ).toBe('<strong>see</strong> <a href="https://example.com/a*b*c~d~e"><em>Art.</em> 2</a>');
+    });
+
+    it('removes the href of an unsafe URL scheme', () => {
+      const html = renderContent('[click](javascript:alert(1))', 'MARKDOWN_MINIMAL');
+      expect(html).not.toContain('javascript:');
+      expect(html).toContain('click');
+      expect(hasExecutableXss(html)).toBe(false);
+    });
+
+    it('cannot break out of the href attribute', () => {
+      const html = renderContent('[x](https://e.com/"onmouseover="alert(1))', 'MARKDOWN_MINIMAL');
+      expect(html).not.toMatch(/<a[^>]*\sonmouseover=/);
+      expect(hasExecutableXss(html)).toBe(false);
+    });
+
+    it('still collapses newlines around a link', () => {
+      expect(renderContent('a\n[b](https://e.com)\nc', 'MARKDOWN_MINIMAL')).toBe(
+        'a <a href="https://e.com">b</a> c'
+      );
+    });
   });
 
   it('does NOT preserve newlines (MARKDOWN_MINIMAL is single-line per platform spec)', () => {
@@ -125,51 +175,6 @@ describe('renderContent — MARKDOWN_MINIMAL', () => {
       // No closing star: input passes through with the single * literal.
       expect(renderContent('*unclosed', 'MARKDOWN_MINIMAL')).toBe('*unclosed');
     });
-  });
-});
-
-describe('renderContent — MARKDOWN_INLINE', () => {
-  it('renders inline marks but not block elements', () => {
-    const html = renderContent('# heading\n\npara', 'MARKDOWN_INLINE');
-    expect(html).not.toContain('<h1>');
-    expect(html).not.toContain('<p>');
-    expect(html).not.toContain('<ul>');
-    expect(html).not.toContain('<ol>');
-    expect(html).not.toContain('<table>');
-  });
-
-  it('renders bold and italic via CommonMark inline', () => {
-    const html = renderContent('**a** *b*', 'MARKDOWN_INLINE');
-    expect(html).toContain('<strong>a</strong>');
-    expect(html).toContain('<em>b</em>');
-  });
-
-  it('renders inline links', () => {
-    const html = renderContent('[demokratis](https://demokratis.ch)', 'MARKDOWN_INLINE');
-    expect(html).toContain('<a');
-    expect(html).toContain('href="https://demokratis.ch"');
-    expect(html).toContain('demokratis</a>');
-  });
-
-  it('renders ^x^ as <sup>x</sup>', () => {
-    const html = renderContent('a^2^', 'MARKDOWN_INLINE');
-    expect(html).toContain('<sup>2</sup>');
-  });
-
-  it('renders ~x~ as <sub>x</sub> (single tilde) without colliding with ~~strike~~', () => {
-    const html = renderContent('H~2~O', 'MARKDOWN_INLINE');
-    expect(html).toContain('<sub>2</sub>');
-  });
-
-  it('renders ~~x~~ as strike (s/del), not as nested sub', () => {
-    const html = renderContent('~~gone~~', 'MARKDOWN_INLINE');
-    expect(html).toMatch(/<(s|del)>gone<\/(s|del)>/);
-    expect(html).not.toContain('<sub>');
-  });
-
-  it('strips XSS attempts in HTML', () => {
-    const html = renderContent('<img src=x onerror=alert(1)>', 'MARKDOWN_INLINE');
-    expect(hasExecutableXss(html)).toBe(false);
   });
 });
 
@@ -347,21 +352,6 @@ describe('renderContent — bare HTML in MARKDOWN source', () => {
   });
 });
 
-describe('renderContent — bare HTML in MARKDOWN_INLINE source', () => {
-  it('drops bare inline HTML', () => {
-    const bare = renderContent('see <em>raw</em> here', 'MARKDOWN_INLINE');
-    expect(bare).not.toContain('<em>raw</em>');
-    // Markdown italics still work — the delimiters are the only path.
-    expect(renderContent('see *md* here', 'MARKDOWN_INLINE')).toContain('<em>md</em>');
-  });
-
-  it('drops bare <a> tags (Markdown link syntax is the only path)', () => {
-    const bare = renderContent('<a href="https://x">raw</a>', 'MARKDOWN_INLINE');
-    expect(bare).not.toMatch(/<a[^>]*href="https:\/\/x"/);
-    expect(renderContent('[ok](https://x)', 'MARKDOWN_INLINE')).toContain('href="https://x"');
-  });
-});
-
 describe('renderContent — no spurious trailing whitespace', () => {
   // The rendered output is set via dangerouslySetInnerHTML into a contentEditable with
   // `white-space: pre-wrap`. A trailing newline (which marked appends after each block)
@@ -375,8 +365,8 @@ describe('renderContent — no spurious trailing whitespace', () => {
     expect(renderContent('- a\n- b', 'MARKDOWN')).not.toMatch(/\n+$/);
   });
 
-  it('MARKDOWN_INLINE output has no trailing newline', () => {
-    expect(renderContent('**bold**', 'MARKDOWN_INLINE')).not.toMatch(/\n+$/);
+  it('MARKDOWN_MINIMAL output has no trailing newline', () => {
+    expect(renderContent('**bold**\n', 'MARKDOWN_MINIMAL')).not.toMatch(/\s+$/);
   });
 
   it('TEXT output has no trailing whitespace', () => {
@@ -401,16 +391,15 @@ describe('hasInlineMarkdownMarks', () => {
     expect(hasInlineMarkdownMarks('H~2~O')).toBe(true);
   });
 
-  it('returns true for code spans and links', () => {
-    expect(hasInlineMarkdownMarks('see `code`')).toBe(true);
+  it('returns true for links', () => {
     expect(hasInlineMarkdownMarks('see [site](https://example.com)')).toBe(true);
   });
 
-  it('returns true for a literal newline alone (renders as a hard break under MARKDOWN)', () => {
-    // A bare `\n` renders as a `<br>` in MARKDOWN (marked runs with `breaks: true`)
-    // whereas TEXT collapses `\n` to a space — so the newline IS a meaningful mark
-    // and a node carrying only newlines must keep its MARKDOWN format on downgrade.
-    expect(hasInlineMarkdownMarks('line one\nline two')).toBe(true);
+  it('returns false for what MARKDOWN_MINIMAL does not render: code spans and newlines', () => {
+    // Neither survives the format anyway (a newline collapses to a space, like in TEXT),
+    // so a node carrying only these can safely drop to TEXT.
+    expect(hasInlineMarkdownMarks('see `code`')).toBe(false);
+    expect(hasInlineMarkdownMarks('line one\nline two')).toBe(false);
   });
 });
 

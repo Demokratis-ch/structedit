@@ -23,8 +23,8 @@ const makeV1Entry = (tree: Record<string, unknown>) => ({
 });
 
 describe('document-storage-migrations', () => {
-  it('exposes SCHEMA_VERSION = 2', () => {
-    expect(SCHEMA_VERSION).toBe(2);
+  it('exposes SCHEMA_VERSION = 3', () => {
+    expect(SCHEMA_VERSION).toBe(3);
   });
 
   describe('v1 → v2 (issue #103: type uppercase)', () => {
@@ -33,7 +33,7 @@ describe('document-storage-migrations', () => {
       const out = migrateEntry(v1);
       expect('status' in out).toBe(false);
       const entry = out as Extract<typeof out, { tree: unknown }>;
-      expect(entry.schemaVersion).toBe(2);
+      expect(entry.schemaVersion).toBe(SCHEMA_VERSION);
       expect((entry.tree as { type: string }).type).toBe('DOCUMENT');
     });
 
@@ -162,17 +162,152 @@ describe('document-storage-migrations', () => {
     });
   });
 
-  describe('passthrough and incompatibility', () => {
-    it('passes through a v2 record unchanged', () => {
-      const v2 = {
-        ...makeV1Entry({ id: 'r', type: 'DOCUMENT', children: [] }),
-        schemaVersion: 2,
-      };
-      const out = migrateEntry(v2);
+  describe('v2 → v3 (DocNode type rules)', () => {
+    const makeV2Entry = (children: unknown[]) => ({
+      ...makeV1Entry({ id: 'r', type: 'DOCUMENT', children }),
+      schemaVersion: 2,
+    });
+    const treeOf = (out: unknown) => (out as { tree: { children: any[] } }).tree.children;
+
+    it('bumps schemaVersion', () => {
+      const out = migrateEntry(makeV2Entry([]));
+      expect((out as { schemaVersion: number }).schemaVersion).toBe(3);
+    });
+
+    it('drops the dummy contents and format of a content group', () => {
+      const out = migrateEntry(
+        makeV2Entry([
+          {
+            id: 'g',
+            number: '1',
+            type: 'CONTENT_GROUP',
+            format: 'TEXT',
+            contents: {},
+            children: [],
+          },
+        ])
+      );
+      expect(treeOf(out)).toEqual([{ id: 'g', number: '1', type: 'CONTENT_GROUP', children: [] }]);
+    });
+
+    it('gives tables and definition lists a children array and no number', () => {
+      const out = migrateEntry(
+        makeV2Entry([
+          { id: 't', number: '3', type: 'TABLE', format: 'MARKDOWN', contents: { de: '| a |' } },
+          {
+            id: 'd',
+            number: null,
+            type: 'DEFINITION_LIST',
+            format: 'MARKDOWN',
+            contents: { de: 'a :: b' },
+          },
+        ])
+      );
+      expect(treeOf(out)).toEqual([
+        {
+          id: 't',
+          number: null,
+          type: 'TABLE',
+          format: 'MARKDOWN',
+          contents: { de: '| a |' },
+          children: [],
+        },
+        {
+          id: 'd',
+          number: null,
+          type: 'DEFINITION_LIST',
+          format: 'MARKDOWN',
+          contents: { de: 'a :: b' },
+          children: [],
+        },
+      ]);
+    });
+
+    it('clears the number of lists and images', () => {
+      const out = migrateEntry(
+        makeV2Entry([
+          { id: 'l', number: 'A.', type: 'LIST', children: [] },
+          { id: 'i', number: '1', type: 'IMAGE', format: 'TEXT', contents: { de: 'alt' } },
+        ])
+      );
+      expect(treeOf(out).map((n) => n.number)).toEqual([null, null]);
+    });
+
+    it.each([
+      ['CONTENT', 'MARKDOWN_INLINE', 'MARKDOWN_MINIMAL'],
+      ['CONTENT', 'MARKDOWN', 'MARKDOWN_MINIMAL'],
+      ['CONTENT', 'NEWLINES', 'NEWLINES'],
+      ['HEADING', 'NEWLINES', 'TEXT'],
+      ['HEADING', 'MARKDOWN_INLINE', 'MARKDOWN_MINIMAL'],
+      ['HEADING', 'MARKDOWN_MINIMAL', 'MARKDOWN_MINIMAL'],
+    ])('maps the format of a %s from %s to %s', (type, from, to) => {
+      const out = migrateEntry(
+        makeV2Entry([
+          { id: 'n', number: null, type, format: from, contents: { de: 'x' }, children: [] },
+        ])
+      );
       expect('status' in out).toBe(false);
-      const entry = out as { schemaVersion: number; tree: { type: string } };
-      expect(entry.schemaVersion).toBe(2);
-      expect(entry.tree.type).toBe('DOCUMENT');
+      expect(treeOf(out)[0].format).toBe(to);
+      expect(treeOf(out)[0].contents).toEqual({ de: 'x' });
+    });
+
+    it('maps the formats of footnotes and images nested in the tree', () => {
+      const out = migrateEntry(
+        makeV2Entry([
+          {
+            id: 'c',
+            number: null,
+            type: 'CONTENT',
+            format: 'TEXT',
+            contents: { de: 'x' },
+            children: [
+              { id: 'f', number: '1', type: 'FOOTNOTE', format: 'NEWLINES', contents: { de: 'n' } },
+              {
+                id: 'f2',
+                number: '2',
+                type: 'FOOTNOTE',
+                format: 'MARKDOWN_INLINE',
+                contents: { de: '[a](b)' },
+              },
+            ],
+          },
+          { id: 'i', number: null, type: 'IMAGE', format: 'NEWLINES', contents: { de: 'alt' } },
+        ])
+      );
+      const [content, image] = treeOf(out);
+      expect(content.children.map((f: { format: string }) => f.format)).toEqual([
+        'TEXT',
+        'MARKDOWN_MINIMAL',
+      ]);
+      expect(image.format).toBe('TEXT');
+    });
+
+    it('does not mutate the stored record', () => {
+      const v2 = makeV2Entry([
+        { id: 'g', number: '1', type: 'CONTENT_GROUP', format: 'TEXT', contents: {}, children: [] },
+      ]);
+      const snapshot = structuredClone(v2);
+      migrateEntry(v2);
+      expect(v2).toEqual(snapshot);
+    });
+
+    it('leaves a tree whose structure breaks the rules incompatible (nothing is moved)', () => {
+      const out = migrateEntry(
+        makeV2Entry([
+          { id: 'f', number: '1', type: 'FOOTNOTE', format: 'TEXT', contents: { de: 'loose' } },
+        ])
+      );
+      expect('status' in out && out.status).toBe('incompatible');
+    });
+  });
+
+  describe('passthrough and incompatibility', () => {
+    it('passes through a current record unchanged', () => {
+      const current = {
+        ...makeV1Entry({ id: 'r', type: 'DOCUMENT', children: [] }),
+        schemaVersion: SCHEMA_VERSION,
+      };
+      expect(migrateEntry(current)).toEqual(current);
     });
 
     it('flags an entry with a future schemaVersion as incompatible', () => {

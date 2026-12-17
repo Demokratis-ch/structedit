@@ -1,6 +1,10 @@
 import * as mammoth from 'mammoth';
-import type { DocumentRootNode, LocalizedText } from '../types/document';
-import { DOC_TREE_VERSION, isValidDocTreeEnvelope } from '../types/document';
+import type { DocumentRootNode, DocumentViolation, LocalizedText } from '../types/document';
+import {
+  DOC_TREE_VERSION,
+  findDocTreeEnvelopeViolations,
+  isValidDocTreeEnvelope,
+} from '../types/document';
 import type { StoredEntrySource } from './document-storage';
 import { generateId, parseHtmlLegalToTree, stripFileExtension } from './document-utils';
 
@@ -157,6 +161,35 @@ function pickEnvelopeName(title: LocalizedText, filename: string): string {
  *
  * Throws on malformed JSON, a structurally invalid envelope, or a `DocTreeVersion` mismatch.
  */
+/** How many violations an error message spells out; the rest are counted. */
+export const VIOLATIONS_SHOWN = 5;
+
+/** The first few violations as lines, then how many more there are. */
+export function describeViolations(violations: DocumentViolation[]): string[] {
+  const lines = violations.slice(0, VIOLATIONS_SHOWN).map((v) => `${v.path}: ${v.message}`);
+  const rest = violations.length - VIOLATIONS_SHOWN;
+  return rest > 0 ? [...lines, `… and ${rest} more`] : lines;
+}
+
+/**
+ * A DocTree envelope that breaks the type rules. The message says what is wrong (the upload
+ * screen shows it as it is); `violations` holds all of it for a surface that lays it out itself.
+ */
+export class InvalidDocTreeError extends Error {
+  constructor(
+    name: string,
+    readonly violations: DocumentViolation[]
+  ) {
+    super(
+      [
+        `"${name}" is not a valid StructEdit document (DocTree envelope).`,
+        ...describeViolations(violations),
+      ].join('\n')
+    );
+    this.name = 'InvalidDocTreeError';
+  }
+}
+
 export function processJsonEnvelopeString(
   raw: string,
   options: { name: string; originalFilename: string | null }
@@ -180,8 +213,9 @@ export function processJsonEnvelopeString(
     );
   }
 
-  if (!isValidDocTreeEnvelope(parsed)) {
-    throw new Error(`"${options.name}" is not a valid StructEdit document (DocTree envelope).`);
+  const violations = findDocTreeEnvelopeViolations(parsed);
+  if (violations.length > 0 || !isValidDocTreeEnvelope(parsed)) {
+    throw new InvalidDocTreeError(options.name, violations);
   }
 
   return {

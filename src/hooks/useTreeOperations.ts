@@ -1,6 +1,5 @@
 import { useCallback } from 'react';
 import type {
-  ContentBearingNodeType,
   ContentDocumentNode,
   DocumentNode,
   DocumentRootNode,
@@ -11,7 +10,7 @@ import type {
   NodeFormat,
   ParentType,
 } from '../types/document';
-import { canBeChildOf, canHaveFormat } from '../types/document';
+import { canBeChildOf, canHaveFormat, hasContent, hasNumber } from '../types/document';
 import type { NodePath } from '../types/editor';
 import {
   canMergeIdsInDoc,
@@ -230,9 +229,7 @@ export const useTreeOperations = ({
 
       const node = getNodeAtPath(document, path);
       if (!node) return;
-      const contentBearing: ContentBearingNodeType[] = ['HEADING', 'CONTENT', 'FOOTNOTE', 'IMAGE'];
-      if (!contentBearing.includes(node.type as ContentBearingNodeType)) return;
-      if (!canHaveFormat(node.type as ContentBearingNodeType, format)) return;
+      if (!hasContent(node.type) || !canHaveFormat(node.type, format)) return;
 
       const newDoc = changeNodeFormatInTree(document, path, format);
       commit(newDoc);
@@ -241,17 +238,17 @@ export const useTreeOperations = ({
   );
 
   /**
-   * Update node number/label.
+   * Update node number/label. No-op on a type that has no number (LIST, TABLE, …).
    */
   const updateNodeNumber = useCallback(
     (id: string, number: string | null) => {
       const path = nodeIndex.get(id);
       if (!path) return;
 
-      const newDoc = updateNodeAtPath(document, path, (n) => ({
-        ...n,
-        number,
-      }));
+      const node = getNodeAtPath(document, path);
+      if (!node || !hasNumber(node.type)) return;
+
+      const newDoc = updateNodeAtPath(document, path, (n) => ({ ...n, number }) as DocumentNode);
       commit(newDoc);
     },
     [document, nodeIndex, commit]

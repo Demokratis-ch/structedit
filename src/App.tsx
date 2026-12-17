@@ -96,7 +96,11 @@ function App() {
           ) : remoteLoad.status === 'loading' ? (
             <RemoteLoadingView />
           ) : remoteLoad.status === 'error' ? (
-            <RemoteLoadErrorView reason={remoteLoad.reason} onGoToUpload={dismissRemoteLoad} />
+            <RemoteLoadErrorView
+              reason={remoteLoad.reason}
+              details={remoteLoad.details}
+              onGoToUpload={dismissRemoteLoad}
+            />
           ) : (
             <div className="flex-1 overflow-auto p-8">
               <LoadDocument
