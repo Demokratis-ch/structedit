@@ -5,6 +5,7 @@ import { buildDocTreeEnvelope } from './document-utils';
 import {
   createPlainTextDocument,
   deriveNameFromUrl,
+  InvalidDocTreeError,
   processDocxFile,
   processFile,
   processHtmlFile,
@@ -587,4 +588,71 @@ it('opens a platform export with a table, a definition list and a content group 
   });
   const { doc } = processJsonEnvelopeString(raw, { name: 'fallback', originalFilename: null });
   expect(buildDocTreeEnvelope(doc, { language: 'de' }).document).toEqual(document);
+});
+
+it('says what is wrong with a document that breaks the type rules', () => {
+  const raw = JSON.stringify({
+    DocTreeVersion: 1,
+    metadata: { title: { de: 'Risotto-Rühr-Gesetz' } },
+    document: {
+      id: 'root',
+      type: 'DOCUMENT',
+      children: [
+        {
+          id: 'c1',
+          number: '1',
+          type: 'CONTENT',
+          contents: { de: 'Gerührt wird im Uhrzeigersinn.' },
+          format: 'MARKDOWN',
+          children: [],
+        },
+      ],
+    },
+  });
+
+  let error: unknown;
+  try {
+    processJsonEnvelopeString(raw, { name: 'risotto', originalFilename: null });
+  } catch (e) {
+    error = e;
+  }
+  expect(error).toBeInstanceOf(InvalidDocTreeError);
+  const invalid = error as InvalidDocTreeError;
+  expect(invalid.violations).toEqual([
+    {
+      path: 'CONTENT 1',
+      message:
+        'format MARKDOWN is not allowed on CONTENT (allowed: TEXT, NEWLINES, MARKDOWN_MINIMAL)',
+    },
+  ]);
+  expect(invalid.message).toContain('is not a valid StructEdit document');
+  expect(invalid.message).toContain('CONTENT 1: format MARKDOWN is not allowed on CONTENT');
+});
+
+it('lists at most five violations in the message and counts the rest', () => {
+  const children = Array.from({ length: 8 }, (_, i) => ({
+    id: `f${i}`,
+    number: `${i}`,
+    type: 'FOOTNOTE',
+    contents: { de: 'n' },
+    format: 'TEXT',
+  }));
+  const raw = JSON.stringify({
+    DocTreeVersion: 1,
+    metadata: { title: {} },
+    document: { id: 'root', type: 'DOCUMENT', children },
+  });
+  expect(() => processJsonEnvelopeString(raw, { name: 'x', originalFilename: null })).toThrow(
+    /FOOTNOTE 4: a FOOTNOTE cannot be a child of DOCUMENT\n… and 3 more$/
+  );
+});
+
+it('says so when the envelope itself is off', () => {
+  const raw = JSON.stringify({
+    DocTreeVersion: 1,
+    document: { id: 'r', type: 'DOCUMENT', children: [] },
+  });
+  expect(() => processJsonEnvelopeString(raw, { name: 'x', originalFilename: null })).toThrow(
+    /metadata: missing/
+  );
 });

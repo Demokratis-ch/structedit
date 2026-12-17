@@ -15,6 +15,7 @@ import {
   type DocumentRootNode,
   exampleDocument,
   type FootnoteDocumentNode,
+  findDocumentViolations,
   HAS_NUMBER,
   type HeadingDocumentNode,
   hasContent,
@@ -1442,5 +1443,103 @@ describe('number and footnote placement rules', () => {
       doc({ id: 'h', number: null, type: 'HEADING', contents: {}, format, children: [] });
     expect(isValidDocument(heading('MARKDOWN_MINIMAL'))).toBe(true);
     expect(isValidDocument(heading('NEWLINES'))).toBe(false);
+  });
+});
+
+describe('findDocumentViolations', () => {
+  const doc = (children: unknown[]) => ({ id: 'root', type: 'DOCUMENT', children });
+  const content = (extra: Record<string, unknown> = {}) => ({
+    id: 'c1',
+    number: null,
+    type: 'CONTENT',
+    format: 'TEXT',
+    contents: { de: 'Der Risotto wird stetig gerührt, bis er sämig ist.' },
+    children: [],
+    ...extra,
+  });
+
+  it('finds nothing in a valid document, and agrees with isValidDocument', () => {
+    expect(findDocumentViolations(exampleDocument)).toEqual([]);
+    expect(isValidDocument(exampleDocument)).toBe(true);
+  });
+
+  it('names the node by number or text and says which format is not allowed', () => {
+    const violations = findDocumentViolations(
+      doc([
+        {
+          id: 'h1',
+          number: 'Art. 3',
+          type: 'HEADING',
+          format: 'TEXT',
+          contents: { de: 'Rühren' },
+          children: [content({ format: 'MARKDOWN' })],
+        },
+      ])
+    );
+    expect(violations).toEqual([
+      {
+        path: 'HEADING Art. 3 › CONTENT "Der Risotto wird stetig gerühr…"',
+        message:
+          'format MARKDOWN is not allowed on CONTENT (allowed: TEXT, NEWLINES, MARKDOWN_MINIMAL)',
+      },
+    ]);
+  });
+
+  it('says which type cannot be a child of which', () => {
+    const footnote = {
+      id: 'f1',
+      number: '1',
+      type: 'FOOTNOTE',
+      format: 'TEXT',
+      contents: { de: 'n' },
+    };
+    expect(findDocumentViolations(doc([footnote]))).toEqual([
+      { path: 'FOOTNOTE 1', message: 'a FOOTNOTE cannot be a child of DOCUMENT' },
+    ]);
+  });
+
+  it('reports every violation, not only the first, and keeps looking below a broken node', () => {
+    const violations = findDocumentViolations(
+      doc([
+        { id: 't1', number: '2', type: 'TABLE', format: 'MARKDOWN', contents: { de: '| a |' } },
+        {
+          id: 'g1',
+          number: '1',
+          type: 'CONTENT_GROUP',
+          contents: {},
+          format: 'TEXT',
+          children: [content({ id: 'c2', format: 'MARKDOWN_INLINE' })],
+        },
+      ])
+    );
+    expect(violations.map((v) => v.message)).toEqual([
+      'a TABLE has no number, expected null',
+      'a TABLE needs a children array',
+      'a CONTENT_GROUP has no content, so it must not have contents',
+      'a CONTENT_GROUP has no content, so it must not have a format',
+      'format MARKDOWN_INLINE is not allowed on CONTENT (allowed: TEXT, NEWLINES, MARKDOWN_MINIMAL)',
+    ]);
+    expect(violations[4].path).toBe('CONTENT_GROUP 1 › CONTENT "Der Risotto wird stetig gerühr…"');
+  });
+
+  it('reports unknown types, duplicate ids and a missing id', () => {
+    const messages = findDocumentViolations(
+      doc([
+        { id: 'x', number: null, type: 'READONLY', children: [] },
+        content({ id: 'dup' }),
+        content({ id: 'dup' }),
+        content({ id: undefined }),
+      ])
+    ).map((v) => v.message);
+    expect(messages).toEqual(['unknown node type "READONLY"', 'duplicate id "dup"', 'missing id']);
+  });
+
+  it('a root that is not a DOCUMENT is one violation', () => {
+    expect(findDocumentViolations(content())).toEqual([
+      { path: 'document', message: 'the root must be a DOCUMENT' },
+    ]);
+    expect(findDocumentViolations(null)).toEqual([
+      { path: 'document', message: 'the root must be a DOCUMENT' },
+    ]);
   });
 });

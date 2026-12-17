@@ -387,73 +387,177 @@ const isValidContents = (contents: unknown): contents is LocalizedText => {
   );
 };
 
-const isValidNodeInternal = (
+/** One way a tree breaks the type rules: where, and what is wrong there. */
+export interface DocumentViolation {
+  /** The node, by its ancestors: `HEADING Art. 3 › CONTENT "Der Risotto wird…"`. */
+  path: string;
+  message: string;
+}
+
+/** The nodes from the document's child down to the one being checked (the root is left out). */
+type Trail = { parent: Trail | null; node: Record<string, unknown> } | null;
+
+const TEXT_LABEL_LENGTH = 30;
+
+/** A node as a reader would find it in the editor: its type, then its number or its text. */
+const labelOf = (node: Record<string, unknown>): string => {
+  const type = typeof node.type === 'string' ? node.type : 'node';
+  if (typeof node.number === 'string' && node.number !== '') return `${type} ${node.number}`;
+  const contents = node.contents;
+  const text =
+    typeof contents === 'object' && contents !== null
+      ? Object.values(contents).find((value) => typeof value === 'string' && value !== '')
+      : undefined;
+  if (typeof text === 'string') {
+    const short =
+      text.length > TEXT_LABEL_LENGTH ? `${text.slice(0, TEXT_LABEL_LENGTH).trimEnd()}…` : text;
+    return `${type} "${short}"`;
+  }
+  return typeof node.id === 'string' ? `${type} (id ${node.id})` : type;
+};
+
+const pathOf = (trail: Trail): string => {
+  const labels: string[] = [];
+  for (let step = trail; step !== null; step = step.parent) labels.unshift(labelOf(step.node));
+  return labels.length > 0 ? labels.join(' › ') : 'document';
+};
+
+/**
+ * Check one node and everything below it, adding each broken rule to `found`. A valid tree
+ * costs no more than the walk: paths and messages are only built for a violation.
+ */
+const collectViolations = (
   obj: unknown,
   parentType: ParentType,
-  seenIds: Set<string>
-): boolean => {
-  if (typeof obj !== 'object' || obj === null) return false;
+  trail: Trail,
+  seenIds: Set<string>,
+  found: DocumentViolation[]
+): void => {
+  if (typeof obj !== 'object' || obj === null || Array.isArray(obj)) {
+    found.push({ path: pathOf(trail), message: 'a child that is not a node' });
+    return;
+  }
   const node = obj as Record<string, unknown>;
+  // The document root is not part of the path: every node is below it.
+  const here: Trail = node.type === 'DOCUMENT' && trail === null ? null : { parent: trail, node };
+  const report = (message: string) => found.push({ path: pathOf(here), message });
 
-  // Check common fields (id and type are the only fields present on every node type).
-  if (typeof node.id !== 'string') return false;
-  if (typeof node.type !== 'string') return false;
-
+  if (typeof node.type !== 'string') {
+    report('missing type');
+    return;
+  }
   const type = node.type as DocumentNode['type'];
-  if (!hasContent(type) && !canHaveChildren(type)) return false; // not a node type at all
+  if (!hasContent(type) && !canHaveChildren(type)) {
+    report(`unknown node type "${node.type}"`);
+    return;
+  }
+
+  if (typeof node.id !== 'string') {
+    report('missing id');
+  } else if (seenIds.has(node.id)) {
+    report(`duplicate id "${node.id}"`);
+  } else {
+    seenIds.add(node.id);
+  }
 
   // The document root is the one node that may leave the number out (an explicit null is
   // tolerated). Every other node has the field: a string label or null on the types with a
   // number, always null on the others.
   if (type === 'DOCUMENT') {
-    if ('number' in node && node.number !== null) return false;
+    if ('number' in node && node.number !== null) report('a DOCUMENT has no number');
   } else if (node.number !== null) {
-    if (typeof node.number !== 'string' || !hasNumber(type)) return false;
+    if (node.number === undefined) {
+      report('missing number (a string or null)');
+    } else if (!hasNumber(type)) {
+      report(`a ${type} has no number, expected null`);
+    } else if (typeof node.number !== 'string') {
+      report('number must be a string or null');
+    }
   }
 
-  // Check for duplicate ids
-  if (seenIds.has(node.id)) return false;
-  seenIds.add(node.id);
-
-  // Check parent-child relationship
-  if (parentType !== null && !canBeChildOf(type, parentType)) return false;
+  if (parentType !== null && !canBeChildOf(type, parentType)) {
+    report(`a ${type} cannot be a child of ${parentType}`);
+  }
 
   // Contents and format: both on a type with content, neither on a type without.
   if (hasContent(type)) {
-    if (!isValidContents(node.contents)) return false;
-    if (typeof node.format !== 'string') return false;
-    if (!canHaveFormat(type, node.format as NodeFormat)) return false;
+    if (!isValidContents(node.contents)) {
+      report(`contents must be an object of texts by language (${LANGUAGES.join(', ')})`);
+    }
+    if (typeof node.format !== 'string') {
+      report('missing format');
+    } else if (!canHaveFormat(type, node.format as NodeFormat)) {
+      report(
+        `format ${node.format} is not allowed on ${type} (allowed: ${ALLOWED_FORMATS[type].join(', ')})`
+      );
+    }
   } else {
-    if ('contents' in node) return false;
-    if ('format' in node) return false;
+    if ('contents' in node) report(`a ${type} has no content, so it must not have contents`);
+    if ('format' in node) report(`a ${type} has no content, so it must not have a format`);
   }
 
   // Children: an array on a type that may hold some, no field at all on a leaf.
-  if (!canHaveChildren(type)) return !('children' in node);
-  if (!Array.isArray(node.children)) return false;
-  return node.children.every((child) => isValidNodeInternal(child, type, seenIds));
+  if (!canHaveChildren(type)) {
+    if ('children' in node) report(`a ${type} is a leaf, so it must not have children`);
+    return;
+  }
+  if (!Array.isArray(node.children)) {
+    report(`a ${type} needs a children array`);
+    return;
+  }
+  for (const child of node.children) collectViolations(child, type, here, seenIds, found);
+};
+
+/** Every rule a node and its subtree break; empty when the node is valid. */
+export const findNodeViolations = (obj: unknown): DocumentViolation[] => {
+  const found: DocumentViolation[] = [];
+  collectViolations(obj, null, null, new Set(), found);
+  return found;
+};
+
+/**
+ * Every type rule a document breaks, in document order; empty when it is valid. This is what
+ * {@link isValidDocument} decides by, so the two never disagree.
+ */
+export const findDocumentViolations = (obj: unknown): DocumentViolation[] => {
+  if ((obj as { type?: unknown } | null)?.type !== 'DOCUMENT') {
+    return [{ path: 'document', message: 'the root must be a DOCUMENT' }];
+  }
+  return findNodeViolations(obj);
 };
 
 export const isValidNode = (obj: unknown): obj is DocumentNode => {
-  return isValidNodeInternal(obj, null, new Set());
+  return findNodeViolations(obj).length === 0;
 };
 
 export const isValidDocument = (obj: unknown): obj is DocumentRootNode => {
-  return (
-    (obj as { type?: unknown })?.type === 'DOCUMENT' && isValidNodeInternal(obj, null, new Set())
-  );
+  return findDocumentViolations(obj).length === 0;
+};
+
+/**
+ * What is wrong with a DocTree envelope: its own fields first, then the document's type rules.
+ * A version other than {@link DOC_TREE_VERSION} is reported alone — the rest would be guesswork.
+ */
+export const findDocTreeEnvelopeViolations = (obj: unknown): DocumentViolation[] => {
+  if (typeof obj !== 'object' || obj === null) {
+    return [{ path: 'envelope', message: 'not a JSON object' }];
+  }
+  const env = obj as Record<string, unknown>;
+  if (env.DocTreeVersion !== DOC_TREE_VERSION) {
+    return [{ path: 'DocTreeVersion', message: `expected ${DOC_TREE_VERSION}` }];
+  }
+  const found: DocumentViolation[] = [];
+  if (typeof env.metadata !== 'object' || env.metadata === null) {
+    found.push({ path: 'metadata', message: 'missing' });
+  } else if (!isValidContents((env.metadata as Record<string, unknown>).title)) {
+    // Title shares the language-keyed shape of node `contents`, so we reuse the same validator.
+    found.push({ path: 'metadata.title', message: 'must be an object of titles by language' });
+  }
+  return [...found, ...findDocumentViolations(env.document)];
 };
 
 export const isValidDocTreeEnvelope = (obj: unknown): obj is DocTreeEnvelope => {
-  if (typeof obj !== 'object' || obj === null) return false;
-  const env = obj as Record<string, unknown>;
-  if (env.DocTreeVersion !== DOC_TREE_VERSION) return false;
-  if (typeof env.metadata !== 'object' || env.metadata === null) return false;
-  const metadata = env.metadata as Record<string, unknown>;
-  // Title shares the language-keyed shape of node `contents`, so we reuse the same validator.
-  if (!isValidContents(metadata.title)) return false;
-  if (!isValidDocument(env.document)) return false;
-  return true;
+  return findDocTreeEnvelopeViolations(obj).length === 0;
 };
 
 /**
