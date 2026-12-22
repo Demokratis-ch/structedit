@@ -1,7 +1,7 @@
 import { isValidDocument } from '../types/document';
 import type { IncompatibleEntry, StoredDocumentEntry } from './document-storage';
 
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 const V1_TO_V2_TYPE_RENAMES: Record<string, string> = {
   document: 'DOCUMENT',
@@ -29,6 +29,7 @@ export function migrateEntry(raw: unknown): StoredDocumentEntry | IncompatibleEn
 
   let working: Record<string, unknown> = raw;
   if (version < 2) working = migrateV1ToV2(working);
+  if (version < 3) working = migrateV2ToV3(working);
 
   if (!hasStoredEntryShape(working)) return fallback();
   if (!isValidDocument(working.tree)) return fallback();
@@ -52,6 +53,55 @@ function upgradeNodeTypes(node: unknown): unknown {
   }
   if (Array.isArray(next.children)) {
     next.children = next.children.map(upgradeNodeTypes);
+  }
+  return next;
+}
+
+// The DocNode type rules: a node carries only the fields its type has, in a format its type
+// allows. This rewrites what can be carried over one-to-one — fields and formats — and leaves
+// the text alone. A tree whose *structure* breaks the rules (a footnote directly under the
+// document, a heading inside a list item, …) is not rearranged here: it fails validation and
+// shows up as incompatible.
+const V3_NO_NUMBER_TYPES = new Set(['LIST', 'IMAGE', 'TABLE', 'DEFINITION_LIST']);
+const V3_FOOTNOTE_PARENTS_WITHOUT_CHILDREN = new Set(['TABLE', 'DEFINITION_LIST']);
+const V3_ALLOWED_FORMATS: Record<string, readonly string[]> = {
+  HEADING: ['TEXT', 'MARKDOWN_MINIMAL'],
+  CONTENT: ['TEXT', 'NEWLINES', 'MARKDOWN_MINIMAL'],
+  FOOTNOTE: ['TEXT', 'MARKDOWN_MINIMAL'],
+  IMAGE: ['TEXT'],
+  TABLE: ['MARKDOWN'],
+  DEFINITION_LIST: ['MARKDOWN'],
+};
+
+function migrateV2ToV3(raw: Record<string, unknown>): Record<string, unknown> {
+  return { ...raw, tree: applyTypeRules(raw.tree), schemaVersion: 3 };
+}
+
+function applyTypeRules(node: unknown): unknown {
+  if (!isObject(node)) return node;
+  const next: Record<string, unknown> = { ...node };
+  const type = typeof next.type === 'string' ? next.type : '';
+
+  if (type === 'CONTENT_GROUP') {
+    delete next.contents;
+    delete next.format;
+  }
+  if (V3_NO_NUMBER_TYPES.has(type)) next.number = null;
+  if (V3_FOOTNOTE_PARENTS_WITHOUT_CHILDREN.has(type) && next.children === undefined) {
+    next.children = [];
+  }
+
+  const allowed = V3_ALLOWED_FORMATS[type];
+  if (allowed && typeof next.format === 'string' && !allowed.includes(next.format)) {
+    // Markdown the type cannot hold keeps its inline marks as MARKDOWN_MINIMAL; anything else
+    // (line breaks on a single-line type) falls back to the type's first format.
+    const isMarkdown = next.format === 'MARKDOWN' || next.format === 'MARKDOWN_INLINE';
+    next.format =
+      isMarkdown && allowed.includes('MARKDOWN_MINIMAL') ? 'MARKDOWN_MINIMAL' : allowed[0];
+  }
+
+  if (Array.isArray(next.children)) {
+    next.children = next.children.map(applyTypeRules);
   }
   return next;
 }

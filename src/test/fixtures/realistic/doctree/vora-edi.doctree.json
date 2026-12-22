@@ -22,7 +22,7 @@
             "id": "i4aqg1p",
             "number": null,
             "type": "CONTENT",
-            "format": "MARKDOWN",
+            "format": "MARKDOWN_MINIMAL",
             "contents": {
               "de": "**vom …**"
             },
@@ -32,7 +32,7 @@
             "id": "j6ydlow",
             "number": null,
             "type": "CONTENT",
-            "format": "MARKDOWN",
+            "format": "MARKDOWN_MINIMAL",
             "contents": {
               "de": "*Das Eidgenössische Departement des Innern (EDI)*"
             },
@@ -42,7 +42,7 @@
             "id": "7z0tasr",
             "number": null,
             "type": "CONTENT",
-            "format": "MARKDOWN",
+            "format": "MARKDOWN_MINIMAL",
             "contents": {
               "de": "gestützt auf die Artikel 4 Absätze 1 und 4, 5 Absatz 5 und 13 Absatz 2 der Verordnung vom 19. Oktober 2016^1^ über den Risikoausgleich in der Krankenversicherung (VORA),"
             },
@@ -62,7 +62,7 @@
             "id": "rcge3o0",
             "number": null,
             "type": "CONTENT",
-            "format": "MARKDOWN",
+            "format": "MARKDOWN_MINIMAL",
             "contents": {
               "de": "*verordnet:*"
             },
@@ -379,7 +379,7 @@
                 "id": "5wdu0au",
                 "number": null,
                 "type": "CONTENT",
-                "format": "MARKDOWN",
+                "format": "MARKDOWN_MINIMAL",
                 "contents": {
                   "de": "^1^ Für jeden Kanton wird, ausgehend von den jeweils in den ersten 14 Monaten abgerechneten Leistungsdaten des Ausgleichsjahres und des Vorjahres, in aggregierten Risikogruppen je ein Teuerungsfaktor ermittelt."
                 },
@@ -389,7 +389,7 @@
                 "id": "0ryhcyx",
                 "number": null,
                 "type": "CONTENT",
-                "format": "MARKDOWN",
+                "format": "MARKDOWN_MINIMAL",
                 "contents": {
                   "de": "^2^ Zur Bildung der aggregierten Risikogruppen werden die Risikogruppen nach Artikel 11 VORA wie folgt zusammengefasst:"
                 },
@@ -491,7 +491,7 @@
                 "id": "8pdqyrk",
                 "number": null,
                 "type": "CONTENT",
-                "format": "MARKDOWN",
+                "format": "MARKDOWN_MINIMAL",
                 "contents": {
                   "de": "^3^ Der Teuerungsfaktor wird durch Division der durchschnittlichen Nettoleistungen im Ausgleichsjahr durch die durchschnittlichen Nettoleistungen im Vorjahr ermittelt."
                 },
@@ -501,7 +501,7 @@
                 "id": "zh8zqip",
                 "number": null,
                 "type": "CONTENT",
-                "format": "MARKDOWN",
+                "format": "MARKDOWN_MINIMAL",
                 "contents": {
                   "de": "^4^ Die durchschnittlichen Nettoleistungen werden über alle Versicherer hinweg pro aggregierte Risikogruppe nach Absatz 2 berechnet."
                 },
@@ -601,7 +601,7 @@
                 "id": "v0yqszs",
                 "number": null,
                 "type": "CONTENT",
-                "format": "MARKDOWN",
+                "format": "MARKDOWN_MINIMAL",
                 "contents": {
                   "de": "Die Verordnung des EDI vom 14. Oktober 2019^2^ über die Umsetzung des Risikoausgleichs in der Krankenversicherung wird aufgehoben."
                 },

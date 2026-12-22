@@ -1,6 +1,6 @@
 import { useCallback, useRef } from 'react';
 import type { TreeUIStore } from '../stores/TreeUIStore';
-import { hasEditableText } from '../types/document';
+import { hasEditableText, hasNumber } from '../types/document';
 import type { FlattenedNode } from '../types/editor';
 
 export interface ClickModifiers {
@@ -84,16 +84,18 @@ export const useSelection = ({ store, flattenedNodes, nodeIdToFlatIndex }: UseSe
 
   /**
    * Handle double click to enter edit mode, like Enter: text edit for nodes with editable text,
-   * number edit for the rest (LIST / LIST_ITEM / CONTENT_GROUP).
+   * number edit for the numbered containers (LIST_ITEM / CONTENT_GROUP). A LIST has neither, so
+   * it is only selected.
    */
   const handleNodeDoubleClick = useCallback(
     (id: string) => {
       const index = nodeIdToFlatIndex.get(id);
       const node = index === undefined ? undefined : flattenedNodes[index]?.node;
       const isTextEdit = !node || hasEditableText(node);
+      const isNumberEdit = !isTextEdit && hasNumber(node.type);
       store.batch(() => {
         store.setSelection(new Set([id]));
-        store.setEditingNumberId(isTextEdit ? null : id);
+        store.setEditingNumberId(isNumberEdit ? id : null);
         store.setEditingId(isTextEdit ? id : null);
       });
       lastSelectedId.current = id;

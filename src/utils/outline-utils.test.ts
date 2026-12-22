@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'vitest';
-import type { BlockDocumentNode, DocumentRootNode } from '../types/document';
+import type { DocumentChildNode, DocumentRootNode } from '../types/document';
 import { getDocumentOutline } from './outline-utils';
 
-const makeDoc = (...children: BlockDocumentNode[]): DocumentRootNode => ({
+const makeDoc = (...children: DocumentChildNode[]): DocumentRootNode => ({
   id: 'root',
   type: 'DOCUMENT',
   children,

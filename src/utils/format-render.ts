@@ -89,24 +89,8 @@ const escapeHtml = (s: string): string =>
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
 
-/**
- * MARKDOWN_MINIMAL: support exactly five inline marks on top of HTML-escaped text.
- * Per the Demokratis platform spec the format is single-line — newlines are NOT a
- * supported feature, so we collapse any `\n` to a space (matching TEXT) before the
- * inline-mark substitutions run.
- * Order matters: process longer / less-ambiguous markers first so they win over shorter ones.
- *   1. ~~strike~~  (must run before single ~)
- *   2. **bold**    (must run before *italic*)
- *   3. *italic*
- *   4. ^sup^
- *   5. ~sub~
- *
- * After substitution we have a string of safe HTML; we still pipe through DOMPurify so
- * any oddly nested input cannot escape the allow-list.
- */
-const renderMarkdownMinimal = (raw: string): string => {
-  const collapsed = raw.replace(/\n+/g, ' ');
-  const escaped = escapeHtml(collapsed);
+/** The five inline marks of MARKDOWN_MINIMAL, applied to already HTML-escaped text. */
+const renderMinimalMarks = (escaped: string): string => {
   let s = escaped;
   s = s.replace(/~~([^~]+)~~/g, '<s>$1</s>');
   s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
@@ -114,6 +98,72 @@ const renderMarkdownMinimal = (raw: string): string => {
   s = s.replace(/\^([^^]+)\^/g, '<sup>$1</sup>');
   s = s.replace(/~([^~]+)~/g, '<sub>$1</sub>');
   return s;
+};
+
+// A link reference definition on a line of its own: `[label]: <url> "optional title"`.
+const LINK_DEFINITION =
+  /^ {0,3}\[([^\]\n]+)\]:[ \t]*<?([^\s>]+)>?(?:[ \t]+(?:"[^"\n]*"|'[^'\n]*'|\([^)\n]*\)))?[ \t]*$/gm;
+// `[text](url)`, `[text](<url> "title")`, `[text][label]`, `[text][]` and the shortcut `[label]`.
+const LINK =
+  /\[([^\]\n]*)\](?:\([ \t]*<?([^\s)>]*)>?(?:[ \t]+(?:"[^"\n]*"|'[^'\n]*'))?[ \t]*\)|\[([^\]\n]*)\])?/g;
+// Private-use codepoints that fence off a rendered link while the marks around it are applied.
+const LINK_OPEN = '\uE001';
+const LINK_CLOSE = '\uE002';
+
+const normalizeLinkLabel = (label: string): string =>
+  label.trim().replace(/\s+/g, ' ').toLowerCase();
+
+/**
+ * MARKDOWN_MINIMAL: five inline marks and links on top of HTML-escaped text, as on the
+ * Demokratis platform. The format is single-line — newlines are NOT a supported feature, so
+ * any `\n` collapses to a space (matching TEXT).
+ *
+ * Links come first, inline (`[text](url)`) and reference style (`[text][label]`, `[text][]`,
+ * `[label]` with a `[label]: url` definition on a line of its own, which is not shown). A
+ * reference to an undefined label stays literal text. Each link is fenced off while the marks
+ * are applied, so a `*` or `~` in a URL never becomes markup; the link text takes marks itself.
+ *
+ * Mark order matters: process longer / less-ambiguous markers first so they win over shorter
+ * ones.
+ *   1. ~~strike~~  (must run before single ~)
+ *   2. **bold**    (must run before *italic*)
+ *   3. *italic*
+ *   4. ^sup^
+ *   5. ~sub~
+ *
+ * After substitution we have a string of safe HTML; we still pipe through DOMPurify so
+ * any oddly nested input cannot escape the allow-list, and so an unsafe URL scheme
+ * (`javascript:` …) loses its `href`.
+ */
+const renderMarkdownMinimal = (raw: string): string => {
+  const definitions = new Map<string, string>();
+  const withoutDefinitions = raw.replace(LINK_DEFINITION, (_m, label: string, url: string) => {
+    const key = normalizeLinkLabel(label);
+    if (!definitions.has(key)) definitions.set(key, url); // the first definition wins
+    return '';
+  });
+  let collapsed = withoutDefinitions.replace(/\n+/g, ' ');
+  if (definitions.size > 0) collapsed = collapsed.trim(); // the lines the definitions stood on
+
+  const links: string[] = [];
+  const fenced = collapsed.replace(
+    LINK,
+    (match: string, text: string, url: string | undefined, label: string | undefined) => {
+      const href =
+        url ??
+        definitions.get(normalizeLinkLabel(label === undefined || label === '' ? text : label));
+      if (href === undefined) return match;
+      links.push(`<a href="${escapeHtml(href)}">${renderMinimalMarks(escapeHtml(text))}</a>`);
+      return `${LINK_OPEN}${links.length - 1}${LINK_CLOSE}`;
+    }
+  );
+
+  return fenced
+    .split(new RegExp(`(${LINK_OPEN}\\d+${LINK_CLOSE})`))
+    .map((part, i) =>
+      i % 2 === 1 ? links[Number(part.slice(1, -1))] : renderMinimalMarks(escapeHtml(part))
+    )
+    .join('');
 };
 
 /**
@@ -160,12 +210,8 @@ const SANITIZE_CONFIGS: Record<NodeFormat, SanitizeConfig> = {
   TEXT: { ALLOWED_TAGS: [], ALLOWED_ATTR: [] },
   NEWLINES: { ALLOWED_TAGS: ['br'], ALLOWED_ATTR: [] },
   MARKDOWN_MINIMAL: {
-    ALLOWED_TAGS: ['strong', 'em', 's', 'del', 'sup', 'sub'],
-    ALLOWED_ATTR: [],
-  },
-  MARKDOWN_INLINE: {
-    ALLOWED_TAGS: ['strong', 'em', 's', 'del', 'sup', 'sub', 'br', 'a', 'code'],
-    ALLOWED_ATTR: ['href', 'title'],
+    ALLOWED_TAGS: ['strong', 'em', 's', 'del', 'sup', 'sub', 'a'],
+    ALLOWED_ATTR: ['href'],
   },
   MARKDOWN: {
     ALLOWED_TAGS: [
@@ -209,27 +255,15 @@ const sanitize = (html: string, format: NodeFormat): string =>
   DOMPurify.sanitize(html, SANITIZE_CONFIGS[format]) as unknown as string;
 
 const INLINE_MARK_TAGS = /<\/?(?:strong|b|em|i|u|s|strike|del|sup|sub|code)\b[^>]*>/i;
-const BR_TAG = /<br\b[^>]*\/?>/i;
 const A_WITH_HREF = /<a\b[^>]*\bhref\s*=/i;
 
 /**
  * Whether the given inner HTML fragment contains an inline mark (bold/italic/strike/
- * sup/sub/code), a `<br>`, or a real `<a href=…>`. The importer picks per-format
- * heuristics on top of this; see `chooseFormat` in document-utils.
+ * sup/sub/code) or a real `<a href=…>` — what MARKDOWN_MINIMAL exists to carry. The importer
+ * picks the format by it; see `chooseFormat` in document-utils.
  */
 export const hasInlineMarks = (innerHtml: string): boolean =>
-  INLINE_MARK_TAGS.test(innerHtml) || BR_TAG.test(innerHtml) || A_WITH_HREF.test(innerHtml);
-
-/** True iff the fragment carries an `<a href=…>`. Used by the heading heuristic, which
- * never elevates because of an anchor (MARKDOWN_MINIMAL can't render links anyway). */
-export const hasOnlyAnchorMarks = (innerHtml: string): boolean =>
-  A_WITH_HREF.test(innerHtml) && !INLINE_MARK_TAGS.test(innerHtml) && !BR_TAG.test(innerHtml);
-
-/** True iff the fragment contains a `<br>` but no inline mark and no anchor. The
- * heading heuristic uses this to demote to NEWLINES, since MARKDOWN_MINIMAL is
- * single-line and can't carry the break. */
-export const hasOnlyBreakMarks = (innerHtml: string): boolean =>
-  BR_TAG.test(innerHtml) && !INLINE_MARK_TAGS.test(innerHtml) && !A_WITH_HREF.test(innerHtml);
+  INLINE_MARK_TAGS.test(innerHtml) || A_WITH_HREF.test(innerHtml);
 
 // Single private-use codepoint — invalid inside HTML text, so it can't appear in real
 // imports and is safe as a sentinel for the whitespace-collapse pass below.
@@ -240,11 +274,12 @@ const BR_SENTINEL = '';
  * appropriate for the chosen format. Tags outside the supported set are dropped; their text
  * is kept.
  *
- * For TEXT/NEWLINES inline tags are stripped to produce plain text.
- * For MARKDOWN/MARKDOWN_INLINE we emit Markdown delimiters, `<br>` → `\n`, and
- * `<a href="X">label</a>` → `[label](X)`. `<code>x</code>` round-trips as `` `x` ``.
- * MARKDOWN_MINIMAL has no link or code rule, so links collapse to their label and code
- * spans collapse to their inner text.
+ * For TEXT/NEWLINES inline tags are stripped to produce plain text (TEXT is single-line, so
+ * a `<br>` becomes a space).
+ * For both Markdown formats we emit Markdown delimiters and `<a href="X">label</a>` →
+ * `[label](X)`. MARKDOWN also keeps `<br>` → `\n` and round-trips `<code>x</code>` as
+ * `` `x` ``; MARKDOWN_MINIMAL is single-line and has no code rule, so a `<br>` becomes a
+ * space and code spans collapse to their inner text.
  */
 /**
  * Wrap `inner` with `open` / `close` while floating leading/trailing *horizontal*
@@ -295,6 +330,7 @@ const decodeCommonEntities = (s: string): string =>
 export const htmlToMarkdown = (html: string, format: NodeFormat): string => {
   if (format === 'TEXT') {
     return decodeCommonEntities(html)
+      .replace(/<br\b[^>]*\/?>/gi, ' ')
       .replace(/<\/?(?:[a-zA-Z][a-zA-Z0-9]*)\b[^>]*>/g, '')
       .replace(/\s+/g, ' ')
       .trim();
@@ -311,22 +347,21 @@ export const htmlToMarkdown = (html: string, format: NodeFormat): string => {
   let s = decodeCommonEntities(html);
   if (format === 'MARKDOWN_MINIMAL') {
     // MARKDOWN_MINIMAL is single-line per spec — drop <br> entirely (becomes a space
-    // after collapse), and drop anchors / code wrappers since the format has no rules
-    // for them. Only the five inline marks survive.
+    // after collapse), and drop code wrappers since the format has no rule for them.
+    // The five inline marks and links survive.
     s = s.replace(/<br\b[^>]*\/?>/gi, ' ');
-    s = s.replace(/<a\b[^>]*>([\s\S]*?)<\/a>/gi, '$1');
     s = s.replace(/<code\b[^>]*>([\s\S]*?)<\/code>/gi, '$1');
   } else {
-    // MARKDOWN / MARKDOWN_INLINE: round-trip <br>, anchors, code spans.
+    // MARKDOWN: round-trip <br> and code spans.
     s = s.replace(/<br\b[^>]*\/?>/gi, BR_SENTINEL);
-    s = s.replace(
-      /<a\b[^>]*\bhref\s*=\s*("([^"]*)"|'([^']*)')[^>]*>([\s\S]*?)<\/a>/gi,
-      (_m, _q, dq, sq, label) => `[${label}](${dq ?? sq ?? ''})`
-    );
-    // Anchors without href: drop the wrapper, keep the label.
-    s = s.replace(/<a\b[^>]*>([\s\S]*?)<\/a>/gi, '$1');
     s = s.replace(/<code\b[^>]*>([\s\S]*?)<\/code>/gi, (_m, inner: string) => wrapMark(inner, '`'));
   }
+  s = s.replace(
+    /<a\b[^>]*\bhref\s*=\s*("([^"]*)"|'([^']*)')[^>]*>([\s\S]*?)<\/a>/gi,
+    (_m, _q, dq, sq, label) => `[${label}](${dq ?? sq ?? ''})`
+  );
+  // Anchors without href: drop the wrapper, keep the label.
+  s = s.replace(/<a\b[^>]*>([\s\S]*?)<\/a>/gi, '$1');
   s = s.replace(/<(?:strong|b)\b[^>]*>([\s\S]*?)<\/(?:strong|b)>/gi, (_m, inner: string) =>
     wrapMark(inner, '**')
   );
@@ -341,8 +376,10 @@ export const htmlToMarkdown = (html: string, format: NodeFormat): string => {
   // Drop any remaining tags we don't have a Markdown equivalent for (span, u, etc.) —
   // their inner text is preserved.
   s = s.replace(/<\/?(?:[a-zA-Z][a-zA-Z0-9]*)\b[^>]*>/g, '');
-  // Collapse runs of horizontal whitespace, then restore real newlines (no-op for
-  // MARKDOWN_MINIMAL since the sentinel was never inserted).
+  // MARKDOWN_MINIMAL is single-line: every whitespace run, source newlines included,
+  // becomes one space.
+  if (format === 'MARKDOWN_MINIMAL') return s.replace(/\s+/g, ' ').trim();
+  // Collapse runs of horizontal whitespace, then restore real newlines.
   s = s.replace(/[ \t\f\v]+/g, ' ').replaceAll(BR_SENTINEL, '\n');
   return s.trim();
 };
@@ -369,18 +406,10 @@ export const renderContent = (raw: string, format: NodeFormat): string => {
       html = sanitize(renderMarkdownMinimal(raw), 'MARKDOWN_MINIMAL');
       break;
     }
-    case 'MARKDOWN_INLINE': {
-      html = sanitize(
-        markedNoHtml.parseInline(protectSupSubMarks(raw), { async: false }) as string,
-        'MARKDOWN_INLINE'
-      );
-      break;
-    }
     case 'MARKDOWN': {
       // breaks: render a single `\n` as a hard `<br>` (GitHub-comment behavior) rather than a
       // soft break that collapses to a space. Users type Enter expecting a visible line break,
-      // and this keeps MARKDOWN display consistent with the pre-wrap edit view. Scoped to
-      // MARKDOWN only — MARKDOWN_INLINE (parseInline above) keeps the default soft-break.
+      // and this keeps MARKDOWN display consistent with the pre-wrap edit view.
       html = sanitize(
         markedNoHtml.parse(protectSupSubMarks(raw), { async: false, breaks: true }) as string,
         'MARKDOWN'
@@ -392,19 +421,13 @@ export const renderContent = (raw: string, format: NodeFormat): string => {
 };
 
 /**
- * Whether a markdown source contains any inline marks (bold/italic/strike/sup/sub/code/
- * link). Detected by rendering the source as MARKDOWN and reusing `hasInlineMarks` on
- * the result — avoids re-deriving the mark grammar.
- *
- * Literal newlines ARE treated as marks, by side effect of the rule above: MARKDOWN is
- * rendered with `breaks: true`, so a single `\n` renders as a `<br>` (which `hasInlineMarks`
- * detects) whereas TEXT collapses `\n` to a space. A source whose only mark is a newline
- * therefore reports `true` and keeps its MARKDOWN format — downgrading to TEXT would
- * silently drop the break.
+ * Whether a MARKDOWN_MINIMAL source contains any inline mark (bold/italic/strike/sup/sub) or
+ * link. Detected by rendering the source and reusing `hasInlineMarks` on the result — avoids
+ * re-deriving the mark grammar.
  *
  * Used by `listNumberDedupTransform` to decide whether a content node still needs
- * MARKDOWN format after the only inline mark (a leading `<sup>N</sup>` Absatznummer)
- * has been stripped.
+ * MARKDOWN_MINIMAL after the only inline mark (a leading `<sup>N</sup>` Absatznummer) has
+ * been stripped.
  */
 export const hasInlineMarkdownMarks = (source: string): boolean =>
-  hasInlineMarks(renderContent(source, 'MARKDOWN'));
+  hasInlineMarks(renderContent(source, 'MARKDOWN_MINIMAL'));

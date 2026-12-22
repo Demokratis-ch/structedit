@@ -293,8 +293,6 @@ describe('useSelection', () => {
           id: 'group',
           number: '2',
           type: 'CONTENT_GROUP',
-          format: 'TEXT',
-          contents: {},
           children: [],
         },
       ],

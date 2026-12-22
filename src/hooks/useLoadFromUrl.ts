@@ -4,6 +4,8 @@ import type { DocumentRootNode } from '../types/document';
 import { isEmptyDocument } from '../utils/document-utils';
 import {
   deriveNameFromUrl,
+  describeViolations,
+  InvalidDocTreeError,
   type ProcessedDocument,
   processHtmlString,
   processJsonEnvelopeString,
@@ -19,7 +21,12 @@ import {
 export type RemoteLoadState =
   | { status: 'idle' }
   | { status: 'loading' }
-  | { status: 'error'; reason: RemoteLoadErrorReason };
+  | {
+      status: 'error';
+      reason: RemoteLoadErrorReason;
+      /** What exactly is wrong, where that is known: the type rules the document breaks. */
+      details?: string[];
+    };
 
 /** Matches App's `handleConvert` — the success path reuses the upload transition verbatim. */
 export type OnRemoteDocumentLoaded = (
@@ -107,8 +114,15 @@ export function useLoadFromUrl(onLoaded: OnRemoteDocumentLoaded): {
                 name,
                 originalFilename: null,
               });
-            } catch {
-              setState({ status: 'error', reason: 'unsupported-content' });
+            } catch (error) {
+              setState({
+                status: 'error',
+                reason: 'unsupported-content',
+                details:
+                  error instanceof InvalidDocTreeError
+                    ? describeViolations(error.violations)
+                    : undefined,
+              });
               return;
             }
           } else {

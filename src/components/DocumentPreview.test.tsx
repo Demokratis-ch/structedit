@@ -1,10 +1,10 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, test, vi } from 'vitest';
-import type { BlockDocumentNode, DocumentRootNode } from '../types/document';
+import type { DocumentChildNode, DocumentRootNode } from '../types/document';
 import { DocumentPreview } from './DocumentPreview';
 
-const makeDoc = (...children: BlockDocumentNode[]): DocumentRootNode => ({
+const makeDoc = (...children: DocumentChildNode[]): DocumentRootNode => ({
   id: 'root',
   type: 'DOCUMENT',
   children,
@@ -266,30 +266,37 @@ describe('DocumentPreview', () => {
     expect(headings).toHaveLength(2); // Level 4 and Level 5 both capped at h4
   });
 
-  test('renders footnotes that are direct children of the document root', () => {
-    const doc = makeDoc(
-      {
-        id: 'c1',
-        number: null,
-        type: 'CONTENT',
-        format: 'TEXT',
-        contents: { de: 'Some text.' },
-        children: [],
-      },
-      {
-        id: 'fn1',
-        number: '1',
-        type: 'FOOTNOTE',
-        format: 'TEXT',
-        contents: { de: 'Root-level footnote.' },
-      }
-    );
+  test('renders footnotes that are direct children of a heading', () => {
+    const doc = makeDoc({
+      id: 'h1',
+      number: null,
+      type: 'HEADING',
+      format: 'TEXT',
+      contents: { de: 'Title' },
+      children: [
+        {
+          id: 'c1',
+          number: null,
+          type: 'CONTENT',
+          format: 'TEXT',
+          contents: { de: 'Some text.' },
+          children: [],
+        },
+        {
+          id: 'fn1',
+          number: '1',
+          type: 'FOOTNOTE',
+          format: 'TEXT',
+          contents: { de: 'Heading-level footnote.' },
+        },
+      ],
+    });
 
     render(<DocumentPreview document={doc} language="de" />);
-    expect(screen.getByText('Root-level footnote.')).toBeInTheDocument();
+    expect(screen.getByText('Heading-level footnote.')).toBeInTheDocument();
   });
 
-  test('renders footnotes that are children of list_item nodes', () => {
+  test('renders footnotes of a paragraph inside a list item', () => {
     const doc = makeDoc({
       id: 'h1',
       number: null,
@@ -313,14 +320,15 @@ describe('DocumentPreview', () => {
                   type: 'CONTENT',
                   format: 'TEXT',
                   contents: { de: 'Item text.' },
-                  children: [],
-                },
-                {
-                  id: 'fn1',
-                  number: '1',
-                  type: 'FOOTNOTE',
-                  format: 'TEXT',
-                  contents: { de: 'List item footnote.' },
+                  children: [
+                    {
+                      id: 'fn1',
+                      number: '1',
+                      type: 'FOOTNOTE',
+                      format: 'TEXT',
+                      contents: { de: 'List item footnote.' },
+                    },
+                  ],
                 },
               ],
             },

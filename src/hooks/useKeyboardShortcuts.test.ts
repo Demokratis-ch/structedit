@@ -373,8 +373,6 @@ describe('useKeyboardShortcuts — Enter enters edit mode (issue #136)', () => {
         id: 'group',
         number: '2',
         type: 'CONTENT_GROUP',
-        format: 'TEXT',
-        contents: {},
         children: [],
       },
     ],

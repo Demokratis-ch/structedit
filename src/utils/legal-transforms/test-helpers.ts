@@ -1,6 +1,7 @@
 import type {
   BlockDocumentNode,
   ContentDocumentNode,
+  DocumentChildNode,
   DocumentRootNode,
   HeadingDocumentNode,
   Language,
@@ -11,7 +12,7 @@ import { generateId } from '../document-utils';
 /**
  * Create a document root node for testing
  */
-export function createDoc(children: BlockDocumentNode[]): DocumentRootNode {
+export function createDoc(children: DocumentChildNode[]): DocumentRootNode {
   return {
     id: generateId(),
     type: 'DOCUMENT',

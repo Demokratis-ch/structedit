@@ -3,12 +3,14 @@ import { beforeEach, describe, expect, type MockedFunction, test, vi } from 'vit
 import type {
   BlockDocumentNode,
   ContentDocumentNode,
+  DocumentChildNode,
   DocumentRootNode,
   FootnoteDocumentNode,
   HeadingDocumentNode,
   ListDocumentNode,
   ListItemDocumentNode,
   NumberedDocumentNode,
+  TableDocumentNode,
 } from '../types/document';
 import { isValidDocument } from '../types/document';
 import type { NodePath } from '../types/editor';
@@ -66,6 +68,25 @@ const createTestDocument = (): DocumentRootNode => ({
 });
 
 // Helper to create a list_item with child content node
+// Footnotes live under a heading, a paragraph, a table or a definition list — never directly under
+// the document — so tests that need loose footnotes put their nodes into one section.
+const inSection = (children: BlockDocumentNode[]): DocumentRootNode => ({
+  id: 'root',
+  type: 'DOCUMENT',
+  children: [
+    {
+      id: 'section',
+      number: null,
+      type: 'HEADING',
+      format: 'TEXT',
+      contents: { de: 'Section' },
+      children,
+    },
+  ],
+});
+const sectionOf = (doc: DocumentRootNode): BlockDocumentNode[] =>
+  (doc.children[0] as HeadingDocumentNode).children;
+
 const createListItem = (
   id: string,
   number: string | null,
@@ -1396,17 +1417,17 @@ describe('useTreeOperations', () => {
       contents: { de: text },
       children: [],
     });
-    // Helper: a heading child node literal.
-    const heading = (id: string, text: string): HeadingDocumentNode => ({
+    // Helper: a block that is not the list item's own paragraph.
+    const table = (id: string, text: string): TableDocumentNode => ({
       id,
       number: null,
-      type: 'HEADING',
-      format: 'TEXT',
+      type: 'TABLE',
+      format: 'MARKDOWN',
       contents: { de: text },
       children: [],
     });
 
-    test('lifts a heading out of the last list_item, placing it after the list (no split)', () => {
+    test('lifts a table out of the last list_item, placing it after the list (no split)', () => {
       const doc: DocumentRootNode = {
         id: 'root',
         type: 'DOCUMENT',
@@ -1421,7 +1442,7 @@ describe('useTreeOperations', () => {
                 id: 'li2',
                 number: '2.',
                 type: 'LIST_ITEM',
-                children: [content('li2-content', 'b'), heading('H', 'Stuck')],
+                children: [content('li2-content', 'b'), table('H', 'Stuck')],
               },
             ],
           },
@@ -1434,7 +1455,7 @@ describe('useTreeOperations', () => {
       });
 
       const newDoc = mockCommit.mock.calls[0][0] as DocumentRootNode;
-      // No content follows the heading, so no trailing list is created.
+      // No content follows the table, so no trailing list is created.
       expect(newDoc.children.map((c) => c.id)).toEqual(['list1', 'H']);
       const list = newDoc.children[0] as ListDocumentNode;
       expect(list.children.map((c) => c.id)).toEqual(['li1', 'li2']);
@@ -1445,7 +1466,7 @@ describe('useTreeOperations', () => {
       expect(isValidDocument(newDoc)).toBe(true);
     });
 
-    test('lifts a heading out of a middle list_item, splitting the list around it', () => {
+    test('lifts a table out of a middle list_item, splitting the list around it', () => {
       const doc: DocumentRootNode = {
         id: 'root',
         type: 'DOCUMENT',
@@ -1459,7 +1480,7 @@ describe('useTreeOperations', () => {
                 id: 'li1',
                 number: '1.',
                 type: 'LIST_ITEM',
-                children: [content('li1-content', 'a'), heading('H', 'Stuck')],
+                children: [content('li1-content', 'a'), table('H', 'Stuck')],
               },
               createListItem('li2', '2.', 'b'),
             ],
@@ -1473,7 +1494,7 @@ describe('useTreeOperations', () => {
       });
 
       const newDoc = mockCommit.mock.calls[0][0] as DocumentRootNode;
-      expect(newDoc.children.map((c) => c.type)).toEqual(['LIST', 'HEADING', 'LIST']);
+      expect(newDoc.children.map((c) => c.type)).toEqual(['LIST', 'TABLE', 'LIST']);
       expect(newDoc.children[1].id).toBe('H');
       const before = newDoc.children[0] as ListDocumentNode;
       expect(before.id).toBe('list1');
@@ -1501,7 +1522,7 @@ describe('useTreeOperations', () => {
                 id: 'liH',
                 number: null,
                 type: 'LIST_ITEM',
-                children: [heading('H', 'Stuck')],
+                children: [table('H', 'Stuck')],
               },
               createListItem('li2', '2.', 'b'),
             ],
@@ -1515,7 +1536,7 @@ describe('useTreeOperations', () => {
       });
 
       const newDoc = mockCommit.mock.calls[0][0] as DocumentRootNode;
-      expect(newDoc.children.map((c) => c.type)).toEqual(['LIST', 'HEADING', 'LIST']);
+      expect(newDoc.children.map((c) => c.type)).toEqual(['LIST', 'TABLE', 'LIST']);
       const before = newDoc.children[0] as ListDocumentNode;
       expect(before.children.map((c) => c.id)).toEqual(['li1']);
       const after = newDoc.children[2] as ListDocumentNode;
@@ -1539,7 +1560,7 @@ describe('useTreeOperations', () => {
                 id: 'li1',
                 number: '1.',
                 type: 'LIST_ITEM',
-                children: [content('c-a', 'a'), heading('H', 'Stuck'), content('c-c', 'c')],
+                children: [content('c-a', 'a'), table('H', 'Stuck'), content('c-c', 'c')],
               },
             ],
           },
@@ -1552,7 +1573,7 @@ describe('useTreeOperations', () => {
       });
 
       const newDoc = mockCommit.mock.calls[0][0] as DocumentRootNode;
-      expect(newDoc.children.map((c) => c.type)).toEqual(['LIST', 'HEADING', 'LIST']);
+      expect(newDoc.children.map((c) => c.type)).toEqual(['LIST', 'TABLE', 'LIST']);
 
       const beforeItem = (newDoc.children[0] as ListDocumentNode)
         .children[0] as ListItemDocumentNode;
@@ -1571,7 +1592,7 @@ describe('useTreeOperations', () => {
       expect(isValidDocument(newDoc)).toBe(true);
     });
 
-    test('lifts a heading out of the first list_item, placing it before the list', () => {
+    test('lifts a table out of the first list_item, placing it before the list', () => {
       const doc: DocumentRootNode = {
         id: 'root',
         type: 'DOCUMENT',
@@ -1585,7 +1606,7 @@ describe('useTreeOperations', () => {
                 id: 'liH',
                 number: null,
                 type: 'LIST_ITEM',
-                children: [heading('H', 'Stuck')],
+                children: [table('H', 'Stuck')],
               },
               createListItem('li2', '2.', 'b'),
             ],
@@ -1623,7 +1644,7 @@ describe('useTreeOperations', () => {
                 id: 'liH',
                 number: null,
                 type: 'LIST_ITEM',
-                children: [heading('H', 'Stuck')],
+                children: [table('H', 'Stuck')],
               },
             ],
           },
@@ -1663,7 +1684,7 @@ describe('useTreeOperations', () => {
                     id: 'liH',
                     number: null,
                     type: 'LIST_ITEM',
-                    children: [heading('H', 'Stuck')],
+                    children: [table('H', 'Stuck')],
                   },
                   createListItem('li2', '2.', 'y'),
                 ],
@@ -1684,7 +1705,7 @@ describe('useTreeOperations', () => {
       expect(t.children.map((c) => c.type)).toEqual([
         'CONTENT',
         'LIST',
-        'HEADING',
+        'TABLE',
         'LIST',
         'CONTENT',
       ]);
@@ -1724,7 +1745,7 @@ describe('useTreeOperations', () => {
       expect(isValidDocument(newDoc)).toBe(true);
     });
 
-    test('lifts a footnote trapped directly in a list_item out of the list', () => {
+    test('leaves a footnote under its paragraph: a list item takes no footnote', () => {
       const doc: DocumentRootNode = {
         id: 'root',
         type: 'DOCUMENT',
@@ -1739,14 +1760,18 @@ describe('useTreeOperations', () => {
                 number: '1.',
                 type: 'LIST_ITEM',
                 children: [
-                  content('c1', 'a'),
                   {
-                    id: 'fn',
-                    number: 'i.',
-                    type: 'FOOTNOTE',
-                    format: 'TEXT',
-                    contents: { de: 'note' },
-                  } as FootnoteDocumentNode,
+                    ...content('c1', 'a'),
+                    children: [
+                      {
+                        id: 'fn',
+                        number: 'i.',
+                        type: 'FOOTNOTE',
+                        format: 'TEXT',
+                        contents: { de: 'note' },
+                      },
+                    ],
+                  },
                 ],
               },
             ],
@@ -1759,10 +1784,7 @@ describe('useTreeOperations', () => {
         result.current.outdentNodes(['fn']);
       });
 
-      const newDoc = mockCommit.mock.calls[0][0] as DocumentRootNode;
-      expect(newDoc.children.map((c) => c.type)).toEqual(['LIST', 'FOOTNOTE']);
-      expect(newDoc.children[1].id).toBe('fn');
-      expect(isValidDocument(newDoc)).toBe(true);
+      expect(mockCommit).not.toHaveBeenCalled();
     });
 
     test('lifts multiple sibling nodes out of the same list_item, preserving order', () => {
@@ -1781,8 +1803,8 @@ describe('useTreeOperations', () => {
                 type: 'LIST_ITEM',
                 children: [
                   content('c-a', 'a'),
-                  heading('H1', 'H1'),
-                  heading('H2', 'H2'),
+                  table('H1', 'H1'),
+                  table('H2', 'H2'),
                   content('c-b', 'b'),
                 ],
               },
@@ -1797,7 +1819,7 @@ describe('useTreeOperations', () => {
       });
 
       const newDoc = mockCommit.mock.calls[0][0] as DocumentRootNode;
-      expect(newDoc.children.map((c) => c.type)).toEqual(['LIST', 'HEADING', 'HEADING', 'LIST']);
+      expect(newDoc.children.map((c) => c.type)).toEqual(['LIST', 'TABLE', 'TABLE', 'LIST']);
       expect(newDoc.children[1].id).toBe('H1');
       expect(newDoc.children[2].id).toBe('H2');
       const before = newDoc.children[0] as ListDocumentNode;
@@ -1811,7 +1833,7 @@ describe('useTreeOperations', () => {
       expect(isValidDocument(newDoc)).toBe(true);
     });
 
-    test('preserves the lifted node subtree (a heading with body content)', () => {
+    test('preserves the lifted node subtree (a paragraph with its footnote)', () => {
       const doc: DocumentRootNode = {
         id: 'root',
         type: 'DOCUMENT',
@@ -1826,14 +1848,23 @@ describe('useTreeOperations', () => {
                 number: null,
                 type: 'LIST_ITEM',
                 children: [
+                  content('first', 'first'),
                   {
                     id: 'H',
                     number: '2',
-                    type: 'HEADING',
+                    type: 'CONTENT',
                     format: 'TEXT',
                     contents: { de: 'Stuck' },
-                    children: [content('body', 'body text')],
-                  } as HeadingDocumentNode,
+                    children: [
+                      {
+                        id: 'body',
+                        number: '1',
+                        type: 'FOOTNOTE',
+                        format: 'TEXT',
+                        contents: { de: 'note' },
+                      },
+                    ],
+                  },
                 ],
               },
             ],
@@ -1847,8 +1878,8 @@ describe('useTreeOperations', () => {
       });
 
       const newDoc = mockCommit.mock.calls[0][0] as DocumentRootNode;
-      expect(newDoc.children.map((c) => c.id)).toEqual(['H']);
-      const h = newDoc.children[0] as HeadingDocumentNode;
+      expect(newDoc.children.map((c) => c.id)).toEqual(['list1', 'H']);
+      const h = newDoc.children[1] as ContentDocumentNode;
       // The lifted node keeps its number and its whole subtree.
       expect(h.number).toBe('2');
       expect(h.children.map((c) => c.id)).toEqual(['body']);
@@ -1869,7 +1900,7 @@ describe('useTreeOperations', () => {
                 id: 'li1',
                 number: '1.',
                 type: 'LIST_ITEM',
-                children: [heading('H1', 'H1'), content('c-mid', 'mid'), heading('H2', 'H2')],
+                children: [table('H1', 'H1'), content('c-mid', 'mid'), table('H2', 'H2')],
               },
             ],
           },
@@ -1883,7 +1914,7 @@ describe('useTreeOperations', () => {
 
       const newDoc = mockCommit.mock.calls[0][0] as DocumentRootNode;
       // Order H1, (list holding the middle content), H2 is preserved.
-      expect(newDoc.children.map((c) => c.type)).toEqual(['HEADING', 'LIST', 'HEADING']);
+      expect(newDoc.children.map((c) => c.type)).toEqual(['TABLE', 'LIST', 'TABLE']);
       expect(newDoc.children[0].id).toBe('H1');
       expect(newDoc.children[2].id).toBe('H2');
       const midList = newDoc.children[1] as ListDocumentNode;
@@ -1950,8 +1981,8 @@ describe('useTreeOperations', () => {
             id: 'orphan',
             number: null,
             type: 'LIST_ITEM',
-            children: [heading('H', 'Stuck')],
-          } as unknown as BlockDocumentNode,
+            children: [table('H', 'Stuck')],
+          } as unknown as DocumentChildNode,
         ],
       };
 
@@ -1966,27 +1997,23 @@ describe('useTreeOperations', () => {
 
   describe('indentNodes footnote into content', () => {
     test('moves footnote under previous sibling content', () => {
-      const doc: DocumentRootNode = {
-        id: 'root',
-        type: 'DOCUMENT',
-        children: [
-          {
-            id: 'p1',
-            number: null,
-            type: 'CONTENT',
-            format: 'TEXT',
-            contents: { de: 'Paragraph' },
-            children: [],
-          } as ContentDocumentNode,
-          {
-            id: 'fn1',
-            number: 'i.',
-            type: 'FOOTNOTE',
-            format: 'TEXT',
-            contents: { de: 'Footnote text' },
-          } as FootnoteDocumentNode,
-        ],
-      };
+      const doc = inSection([
+        {
+          id: 'p1',
+          number: null,
+          type: 'CONTENT',
+          format: 'TEXT',
+          contents: { de: 'Paragraph' },
+          children: [],
+        } as ContentDocumentNode,
+        {
+          id: 'fn1',
+          number: 'i.',
+          type: 'FOOTNOTE',
+          format: 'TEXT',
+          contents: { de: 'Footnote text' },
+        } as FootnoteDocumentNode,
+      ]);
 
       const { result } = renderTreeOperations(doc);
 
@@ -1998,33 +2025,29 @@ describe('useTreeOperations', () => {
       const newDoc = mockCommit.mock.calls[0][0] as DocumentRootNode;
 
       // Footnote should now be child of content
-      expect(newDoc.children.length).toBe(1);
-      const p1 = newDoc.children[0] as ContentDocumentNode;
+      expect(sectionOf(newDoc).length).toBe(1);
+      const p1 = sectionOf(newDoc)[0] as ContentDocumentNode;
       expect(p1.children.length).toBe(1);
       expect(p1.children[0].id).toBe('fn1');
     });
 
     test('does nothing when previous sibling is not content or heading', () => {
-      const doc: DocumentRootNode = {
-        id: 'root',
-        type: 'DOCUMENT',
-        children: [
-          {
-            id: 'fn1',
-            number: 'i.',
-            type: 'FOOTNOTE',
-            format: 'TEXT',
-            contents: { de: 'First footnote' },
-          } as FootnoteDocumentNode,
-          {
-            id: 'fn2',
-            number: 'ii.',
-            type: 'FOOTNOTE',
-            format: 'TEXT',
-            contents: { de: 'Second footnote' },
-          } as FootnoteDocumentNode,
-        ],
-      };
+      const doc = inSection([
+        {
+          id: 'fn1',
+          number: 'i.',
+          type: 'FOOTNOTE',
+          format: 'TEXT',
+          contents: { de: 'First footnote' },
+        } as FootnoteDocumentNode,
+        {
+          id: 'fn2',
+          number: 'ii.',
+          type: 'FOOTNOTE',
+          format: 'TEXT',
+          contents: { de: 'Second footnote' },
+        } as FootnoteDocumentNode,
+      ]);
 
       const { result } = renderTreeOperations(doc);
 
@@ -2037,27 +2060,23 @@ describe('useTreeOperations', () => {
     });
 
     test('moves footnote under previous sibling heading', () => {
-      const doc: DocumentRootNode = {
-        id: 'root',
-        type: 'DOCUMENT',
-        children: [
-          {
-            id: 'h1',
-            number: '1',
-            type: 'HEADING',
-            format: 'TEXT',
-            contents: { de: 'Heading' },
-            children: [],
-          } as HeadingDocumentNode,
-          {
-            id: 'fn1',
-            number: 'i.',
-            type: 'FOOTNOTE',
-            format: 'TEXT',
-            contents: { de: 'Footnote text' },
-          } as FootnoteDocumentNode,
-        ],
-      };
+      const doc = inSection([
+        {
+          id: 'h1',
+          number: '1',
+          type: 'HEADING',
+          format: 'TEXT',
+          contents: { de: 'Heading' },
+          children: [],
+        } as HeadingDocumentNode,
+        {
+          id: 'fn1',
+          number: 'i.',
+          type: 'FOOTNOTE',
+          format: 'TEXT',
+          contents: { de: 'Footnote text' },
+        } as FootnoteDocumentNode,
+      ]);
 
       const { result } = renderTreeOperations(doc);
 
@@ -2069,8 +2088,8 @@ describe('useTreeOperations', () => {
       const newDoc = mockCommit.mock.calls[0][0] as DocumentRootNode;
 
       // Footnote should now be child of heading
-      expect(newDoc.children.length).toBe(1);
-      const h1 = newDoc.children[0] as HeadingDocumentNode;
+      expect(sectionOf(newDoc).length).toBe(1);
+      const h1 = sectionOf(newDoc)[0] as HeadingDocumentNode;
       expect(h1.children.length).toBe(1);
       expect(h1.children[0].id).toBe('fn1');
     });
@@ -2078,28 +2097,24 @@ describe('useTreeOperations', () => {
 
   describe('outdentNodes footnote from content', () => {
     test('moves footnote to be sibling of parent content', () => {
-      const doc: DocumentRootNode = {
-        id: 'root',
-        type: 'DOCUMENT',
-        children: [
-          {
-            id: 'p1',
-            number: null,
-            type: 'CONTENT',
-            format: 'TEXT',
-            contents: { de: 'Paragraph' },
-            children: [
-              {
-                id: 'fn1',
-                number: 'i.',
-                type: 'FOOTNOTE',
-                format: 'TEXT',
-                contents: { de: 'Footnote text' },
-              } as FootnoteDocumentNode,
-            ],
-          } as ContentDocumentNode,
-        ],
-      };
+      const doc = inSection([
+        {
+          id: 'p1',
+          number: null,
+          type: 'CONTENT',
+          format: 'TEXT',
+          contents: { de: 'Paragraph' },
+          children: [
+            {
+              id: 'fn1',
+              number: 'i.',
+              type: 'FOOTNOTE',
+              format: 'TEXT',
+              contents: { de: 'Footnote text' },
+            } as FootnoteDocumentNode,
+          ],
+        } as ContentDocumentNode,
+      ]);
 
       const { result } = renderTreeOperations(doc);
 
@@ -2111,45 +2126,41 @@ describe('useTreeOperations', () => {
       const newDoc = mockCommit.mock.calls[0][0] as DocumentRootNode;
 
       // Should have 2 children: p1, fn1
-      expect(newDoc.children.length).toBe(2);
-      expect(newDoc.children[0].id).toBe('p1');
-      expect(newDoc.children[1].id).toBe('fn1');
+      expect(sectionOf(newDoc).length).toBe(2);
+      expect(sectionOf(newDoc)[0].id).toBe('p1');
+      expect(sectionOf(newDoc)[1].id).toBe('fn1');
 
       // p1 should now have empty children
-      const p1 = newDoc.children[0] as ContentDocumentNode;
+      const p1 = sectionOf(newDoc)[0] as ContentDocumentNode;
       expect(p1.children.length).toBe(0);
     });
 
     test('preserves other footnote siblings when outdenting', () => {
-      const doc: DocumentRootNode = {
-        id: 'root',
-        type: 'DOCUMENT',
-        children: [
-          {
-            id: 'p1',
-            number: null,
-            type: 'CONTENT',
-            format: 'TEXT',
-            contents: { de: 'Paragraph' },
-            children: [
-              {
-                id: 'fn1',
-                number: 'i.',
-                type: 'FOOTNOTE',
-                format: 'TEXT',
-                contents: { de: 'First footnote' },
-              } as FootnoteDocumentNode,
-              {
-                id: 'fn2',
-                number: 'ii.',
-                type: 'FOOTNOTE',
-                format: 'TEXT',
-                contents: { de: 'Second footnote' },
-              } as FootnoteDocumentNode,
-            ],
-          } as ContentDocumentNode,
-        ],
-      };
+      const doc = inSection([
+        {
+          id: 'p1',
+          number: null,
+          type: 'CONTENT',
+          format: 'TEXT',
+          contents: { de: 'Paragraph' },
+          children: [
+            {
+              id: 'fn1',
+              number: 'i.',
+              type: 'FOOTNOTE',
+              format: 'TEXT',
+              contents: { de: 'First footnote' },
+            } as FootnoteDocumentNode,
+            {
+              id: 'fn2',
+              number: 'ii.',
+              type: 'FOOTNOTE',
+              format: 'TEXT',
+              contents: { de: 'Second footnote' },
+            } as FootnoteDocumentNode,
+          ],
+        } as ContentDocumentNode,
+      ]);
 
       const { result } = renderTreeOperations(doc);
 
@@ -2160,12 +2171,12 @@ describe('useTreeOperations', () => {
       const newDoc = mockCommit.mock.calls[0][0] as DocumentRootNode;
 
       // Should have 2 children: p1, fn1
-      expect(newDoc.children.length).toBe(2);
-      expect(newDoc.children[0].id).toBe('p1');
-      expect(newDoc.children[1].id).toBe('fn1');
+      expect(sectionOf(newDoc).length).toBe(2);
+      expect(sectionOf(newDoc)[0].id).toBe('p1');
+      expect(sectionOf(newDoc)[1].id).toBe('fn1');
 
       // p1 should still have fn2
-      const p1 = newDoc.children[0] as ContentDocumentNode;
+      const p1 = sectionOf(newDoc)[0] as ContentDocumentNode;
       expect(p1.children.length).toBe(1);
       expect(p1.children[0].id).toBe('fn2');
     });
@@ -3123,20 +3134,16 @@ describe('useTreeOperations', () => {
 
     describe('content -> footnote', () => {
       test('converts content to footnote (leaf node without children)', () => {
-        const doc: DocumentRootNode = {
-          id: 'root',
-          type: 'DOCUMENT',
-          children: [
-            {
-              id: 'p1',
-              number: null,
-              type: 'CONTENT',
-              format: 'TEXT',
-              contents: { de: 'Note text' },
-              children: [],
-            } as ContentDocumentNode,
-          ],
-        };
+        const doc = inSection([
+          {
+            id: 'p1',
+            number: null,
+            type: 'CONTENT',
+            format: 'TEXT',
+            contents: { de: 'Note text' },
+            children: [],
+          } as ContentDocumentNode,
+        ]);
 
         const { result } = renderTreeOperations(doc);
 
@@ -3146,7 +3153,7 @@ describe('useTreeOperations', () => {
 
         expect(mockCommit).toHaveBeenCalledTimes(1);
         const newDoc = mockCommit.mock.calls[0][0] as DocumentRootNode;
-        const converted = newDoc.children[0] as FootnoteDocumentNode;
+        const converted = sectionOf(newDoc)[0] as FootnoteDocumentNode;
 
         expect(converted.type).toBe('FOOTNOTE');
         expect(converted.id).toBe('p1');
@@ -3156,20 +3163,16 @@ describe('useTreeOperations', () => {
       });
 
       test('preserves id, number, and contents', () => {
-        const doc: DocumentRootNode = {
-          id: 'root',
-          type: 'DOCUMENT',
-          children: [
-            {
-              id: 'p1',
-              number: 'i.',
-              type: 'CONTENT',
-              format: 'TEXT',
-              contents: { de: 'German', en: 'English' },
-              children: [],
-            } as ContentDocumentNode,
-          ],
-        };
+        const doc = inSection([
+          {
+            id: 'p1',
+            number: 'i.',
+            type: 'CONTENT',
+            format: 'TEXT',
+            contents: { de: 'German', en: 'English' },
+            children: [],
+          } as ContentDocumentNode,
+        ]);
 
         const { result } = renderTreeOperations(doc);
 
@@ -3178,7 +3181,7 @@ describe('useTreeOperations', () => {
         });
 
         const newDoc = mockCommit.mock.calls[0][0] as DocumentRootNode;
-        const converted = newDoc.children[0] as FootnoteDocumentNode;
+        const converted = sectionOf(newDoc)[0] as FootnoteDocumentNode;
 
         expect(converted.id).toBe('p1');
         expect(converted.number).toBe('i.');
@@ -3187,43 +3190,39 @@ describe('useTreeOperations', () => {
       });
 
       test('lifts footnote children when converting content with footnotes', () => {
-        const doc: DocumentRootNode = {
-          id: 'root',
-          type: 'DOCUMENT',
-          children: [
-            {
-              id: 'p1',
-              number: null,
-              type: 'CONTENT',
-              format: 'TEXT',
-              contents: { de: 'Main text' },
-              children: [
-                {
-                  id: 'fn1',
-                  number: 'i.',
-                  type: 'FOOTNOTE',
-                  format: 'TEXT',
-                  contents: { de: 'First footnote' },
-                } as FootnoteDocumentNode,
-                {
-                  id: 'fn2',
-                  number: 'ii.',
-                  type: 'FOOTNOTE',
-                  format: 'TEXT',
-                  contents: { de: 'Second footnote' },
-                } as FootnoteDocumentNode,
-              ],
-            } as ContentDocumentNode,
-            {
-              id: 'p2',
-              number: null,
-              type: 'CONTENT',
-              format: 'TEXT',
-              contents: { de: 'Next paragraph' },
-              children: [],
-            } as ContentDocumentNode,
-          ],
-        };
+        const doc = inSection([
+          {
+            id: 'p1',
+            number: null,
+            type: 'CONTENT',
+            format: 'TEXT',
+            contents: { de: 'Main text' },
+            children: [
+              {
+                id: 'fn1',
+                number: 'i.',
+                type: 'FOOTNOTE',
+                format: 'TEXT',
+                contents: { de: 'First footnote' },
+              } as FootnoteDocumentNode,
+              {
+                id: 'fn2',
+                number: 'ii.',
+                type: 'FOOTNOTE',
+                format: 'TEXT',
+                contents: { de: 'Second footnote' },
+              } as FootnoteDocumentNode,
+            ],
+          } as ContentDocumentNode,
+          {
+            id: 'p2',
+            number: null,
+            type: 'CONTENT',
+            format: 'TEXT',
+            contents: { de: 'Next paragraph' },
+            children: [],
+          } as ContentDocumentNode,
+        ]);
 
         const { result } = renderTreeOperations(doc);
 
@@ -3234,28 +3233,24 @@ describe('useTreeOperations', () => {
         const newDoc = mockCommit.mock.calls[0][0] as DocumentRootNode;
 
         // Should have 4 children: converted p1, fn1, fn2, p2
-        expect(newDoc.children.length).toBe(4);
-        expect(newDoc.children[0].id).toBe('p1');
-        expect(newDoc.children[0].type).toBe('FOOTNOTE');
-        expect(newDoc.children[1].id).toBe('fn1');
-        expect(newDoc.children[2].id).toBe('fn2');
-        expect(newDoc.children[3].id).toBe('p2');
+        expect(sectionOf(newDoc).length).toBe(4);
+        expect(sectionOf(newDoc)[0].id).toBe('p1');
+        expect(sectionOf(newDoc)[0].type).toBe('FOOTNOTE');
+        expect(sectionOf(newDoc)[1].id).toBe('fn1');
+        expect(sectionOf(newDoc)[2].id).toBe('fn2');
+        expect(sectionOf(newDoc)[3].id).toBe('p2');
       });
 
       test('does nothing when already footnote', () => {
-        const doc: DocumentRootNode = {
-          id: 'root',
-          type: 'DOCUMENT',
-          children: [
-            {
-              id: 'fn1',
-              number: 'i.',
-              type: 'FOOTNOTE',
-              format: 'TEXT',
-              contents: { de: 'Already a footnote' },
-            } as FootnoteDocumentNode,
-          ],
-        };
+        const doc = inSection([
+          {
+            id: 'fn1',
+            number: 'i.',
+            type: 'FOOTNOTE',
+            format: 'TEXT',
+            contents: { de: 'Already a footnote' },
+          } as FootnoteDocumentNode,
+        ]);
 
         const { result } = renderTreeOperations(doc);
 
@@ -3269,45 +3264,41 @@ describe('useTreeOperations', () => {
 
     describe('heading -> footnote', () => {
       test('converts heading to footnote and lifts children', () => {
-        const doc: DocumentRootNode = {
-          id: 'root',
-          type: 'DOCUMENT',
-          children: [
-            {
-              id: 'h1',
-              number: '1',
-              type: 'HEADING',
-              format: 'TEXT',
-              contents: { de: 'Heading text' },
-              children: [
-                {
-                  id: 'p1',
-                  number: null,
-                  type: 'CONTENT',
-                  format: 'TEXT',
-                  contents: { de: 'Child content' },
-                  children: [],
-                } as ContentDocumentNode,
-                {
-                  id: 'p2',
-                  number: null,
-                  type: 'CONTENT',
-                  format: 'TEXT',
-                  contents: { de: 'Another child' },
-                  children: [],
-                } as ContentDocumentNode,
-              ],
-            } as HeadingDocumentNode,
-            {
-              id: 'h2',
-              number: '2',
-              type: 'HEADING',
-              format: 'TEXT',
-              contents: { de: 'Next heading' },
-              children: [],
-            } as HeadingDocumentNode,
-          ],
-        };
+        const doc = inSection([
+          {
+            id: 'h1',
+            number: '1',
+            type: 'HEADING',
+            format: 'TEXT',
+            contents: { de: 'Heading text' },
+            children: [
+              {
+                id: 'p1',
+                number: null,
+                type: 'CONTENT',
+                format: 'TEXT',
+                contents: { de: 'Child content' },
+                children: [],
+              } as ContentDocumentNode,
+              {
+                id: 'p2',
+                number: null,
+                type: 'CONTENT',
+                format: 'TEXT',
+                contents: { de: 'Another child' },
+                children: [],
+              } as ContentDocumentNode,
+            ],
+          } as HeadingDocumentNode,
+          {
+            id: 'h2',
+            number: '2',
+            type: 'HEADING',
+            format: 'TEXT',
+            contents: { de: 'Next heading' },
+            children: [],
+          } as HeadingDocumentNode,
+        ]);
 
         const { result } = renderTreeOperations(doc);
 
@@ -3318,30 +3309,26 @@ describe('useTreeOperations', () => {
         const newDoc = mockCommit.mock.calls[0][0] as DocumentRootNode;
 
         // Should have 4 children: converted h1, p1, p2, h2
-        expect(newDoc.children.length).toBe(4);
-        expect(newDoc.children[0].id).toBe('h1');
-        expect(newDoc.children[0].type).toBe('FOOTNOTE');
-        expect('children' in newDoc.children[0]).toBe(false);
-        expect(newDoc.children[1].id).toBe('p1');
-        expect(newDoc.children[2].id).toBe('p2');
-        expect(newDoc.children[3].id).toBe('h2');
+        expect(sectionOf(newDoc).length).toBe(4);
+        expect(sectionOf(newDoc)[0].id).toBe('h1');
+        expect(sectionOf(newDoc)[0].type).toBe('FOOTNOTE');
+        expect('children' in sectionOf(newDoc)[0]).toBe(false);
+        expect(sectionOf(newDoc)[1].id).toBe('p1');
+        expect(sectionOf(newDoc)[2].id).toBe('p2');
+        expect(sectionOf(newDoc)[3].id).toBe('h2');
       });
 
       test('converts heading without children to footnote', () => {
-        const doc: DocumentRootNode = {
-          id: 'root',
-          type: 'DOCUMENT',
-          children: [
-            {
-              id: 'h1',
-              number: '1',
-              type: 'HEADING',
-              format: 'TEXT',
-              contents: { de: 'Heading text' },
-              children: [],
-            } as HeadingDocumentNode,
-          ],
-        };
+        const doc = inSection([
+          {
+            id: 'h1',
+            number: '1',
+            type: 'HEADING',
+            format: 'TEXT',
+            contents: { de: 'Heading text' },
+            children: [],
+          } as HeadingDocumentNode,
+        ]);
 
         const { result } = renderTreeOperations(doc);
 
@@ -3350,7 +3337,7 @@ describe('useTreeOperations', () => {
         });
 
         const newDoc = mockCommit.mock.calls[0][0] as DocumentRootNode;
-        const converted = newDoc.children[0] as FootnoteDocumentNode;
+        const converted = sectionOf(newDoc)[0] as FootnoteDocumentNode;
 
         expect(converted.type).toBe('FOOTNOTE');
         expect(converted.id).toBe('h1');
@@ -3362,19 +3349,15 @@ describe('useTreeOperations', () => {
 
     describe('footnote -> content', () => {
       test('converts footnote to content (adds empty children array)', () => {
-        const doc: DocumentRootNode = {
-          id: 'root',
-          type: 'DOCUMENT',
-          children: [
-            {
-              id: 'fn1',
-              number: 'i.',
-              type: 'FOOTNOTE',
-              format: 'TEXT',
-              contents: { de: 'Footnote text' },
-            } as FootnoteDocumentNode,
-          ],
-        };
+        const doc = inSection([
+          {
+            id: 'fn1',
+            number: 'i.',
+            type: 'FOOTNOTE',
+            format: 'TEXT',
+            contents: { de: 'Footnote text' },
+          } as FootnoteDocumentNode,
+        ]);
 
         const { result } = renderTreeOperations(doc);
 
@@ -3384,7 +3367,7 @@ describe('useTreeOperations', () => {
 
         expect(mockCommit).toHaveBeenCalledTimes(1);
         const newDoc = mockCommit.mock.calls[0][0] as DocumentRootNode;
-        const converted = newDoc.children[0] as ContentDocumentNode;
+        const converted = sectionOf(newDoc)[0] as ContentDocumentNode;
 
         expect(converted.type).toBe('CONTENT');
         expect(converted.id).toBe('fn1');
@@ -3394,19 +3377,15 @@ describe('useTreeOperations', () => {
       });
 
       test('preserves multi-language contents', () => {
-        const doc: DocumentRootNode = {
-          id: 'root',
-          type: 'DOCUMENT',
-          children: [
-            {
-              id: 'fn1',
-              number: null,
-              type: 'FOOTNOTE',
-              format: 'TEXT',
-              contents: { de: 'German', en: 'English', fr: 'French' },
-            } as FootnoteDocumentNode,
-          ],
-        };
+        const doc = inSection([
+          {
+            id: 'fn1',
+            number: null,
+            type: 'FOOTNOTE',
+            format: 'TEXT',
+            contents: { de: 'German', en: 'English', fr: 'French' },
+          } as FootnoteDocumentNode,
+        ]);
 
         const { result } = renderTreeOperations(doc);
 
@@ -3415,7 +3394,7 @@ describe('useTreeOperations', () => {
         });
 
         const newDoc = mockCommit.mock.calls[0][0] as DocumentRootNode;
-        const converted = newDoc.children[0] as ContentDocumentNode;
+        const converted = sectionOf(newDoc)[0] as ContentDocumentNode;
 
         expect(converted.contents.de).toBe('German');
         expect(converted.contents.en).toBe('English');
@@ -3557,7 +3536,7 @@ describe('useTreeOperations', () => {
                       id: 'li1-content',
                       number: null,
                       type: 'CONTENT',
-                      format: 'MARKDOWN',
+                      format: 'MARKDOWN_MINIMAL',
                       contents: { de: '**bold**' },
                       children: [],
                     } as ContentDocumentNode,
@@ -3577,7 +3556,7 @@ describe('useTreeOperations', () => {
         const newDoc = mockCommit.mock.calls[0][0] as DocumentRootNode;
         const converted = newDoc.children[0] as ContentDocumentNode;
 
-        expect(converted.format).toBe('MARKDOWN');
+        expect(converted.format).toBe('MARKDOWN_MINIMAL');
         expect(converted.contents.de).toBe('**bold**');
       });
 
@@ -3857,7 +3836,7 @@ describe('useTreeOperations', () => {
                       id: 'li1-content',
                       number: null,
                       type: 'CONTENT',
-                      format: 'MARKDOWN',
+                      format: 'MARKDOWN_MINIMAL',
                       contents: { de: '**bold**' },
                       children: [],
                     } as ContentDocumentNode,
@@ -3877,7 +3856,7 @@ describe('useTreeOperations', () => {
         const newDoc = mockCommit.mock.calls[0][0] as DocumentRootNode;
         const converted = newDoc.children[0] as ContentDocumentNode;
 
-        expect(converted.format).toBe('MARKDOWN');
+        expect(converted.format).toBe('MARKDOWN_MINIMAL');
         expect(converted.contents.de).toBe('**bold**');
       });
 
@@ -4264,28 +4243,24 @@ describe('useTreeOperations', () => {
     });
 
     test('handles mixed node types (content + heading -> footnote)', () => {
-      const doc: DocumentRootNode = {
-        id: 'root',
-        type: 'DOCUMENT',
-        children: [
-          {
-            id: 'h1',
-            number: '1',
-            type: 'HEADING',
-            format: 'TEXT',
-            contents: { de: 'Heading' },
-            children: [],
-          } as HeadingDocumentNode,
-          {
-            id: 'p1',
-            number: null,
-            type: 'CONTENT',
-            format: 'TEXT',
-            contents: { de: 'Paragraph' },
-            children: [],
-          } as ContentDocumentNode,
-        ],
-      };
+      const doc = inSection([
+        {
+          id: 'h1',
+          number: '1',
+          type: 'HEADING',
+          format: 'TEXT',
+          contents: { de: 'Heading' },
+          children: [],
+        } as HeadingDocumentNode,
+        {
+          id: 'p1',
+          number: null,
+          type: 'CONTENT',
+          format: 'TEXT',
+          contents: { de: 'Paragraph' },
+          children: [],
+        } as ContentDocumentNode,
+      ]);
 
       const { result } = renderTreeOperations(doc);
 
@@ -4295,8 +4270,8 @@ describe('useTreeOperations', () => {
 
       expect(mockCommit).toHaveBeenCalledTimes(1);
       const newDoc = mockCommit.mock.calls[0][0] as DocumentRootNode;
-      expect(newDoc.children[0].type).toBe('FOOTNOTE');
-      expect(newDoc.children[1].type).toBe('FOOTNOTE');
+      expect(sectionOf(newDoc)[0].type).toBe('FOOTNOTE');
+      expect(sectionOf(newDoc)[1].type).toBe('FOOTNOTE');
     });
 
     test('commits nothing when no nodes can be changed', () => {
@@ -4723,25 +4698,21 @@ describe('useTreeOperations', () => {
       });
 
       test('rejects moving footnote directly into list', () => {
-        const doc: DocumentRootNode = {
-          id: 'root',
-          type: 'DOCUMENT',
-          children: [
-            {
-              id: 'fn1',
-              number: 'i.',
-              type: 'FOOTNOTE',
-              format: 'TEXT',
-              contents: { de: 'Note' },
-            } as FootnoteDocumentNode,
-            {
-              id: 'list1',
-              number: null,
-              type: 'LIST',
-              children: [createListItem('li1', '1.', 'Item 1')],
-            },
-          ],
-        };
+        const doc = inSection([
+          {
+            id: 'fn1',
+            number: 'i.',
+            type: 'FOOTNOTE',
+            format: 'TEXT',
+            contents: { de: 'Note' },
+          } as FootnoteDocumentNode,
+          {
+            id: 'list1',
+            number: null,
+            type: 'LIST',
+            children: [createListItem('li1', '1.', 'Item 1')],
+          },
+        ]);
 
         const { result } = renderTreeOperations(doc);
 
@@ -4909,14 +4880,14 @@ describe('useTreeOperations', () => {
       const { result } = renderTreeOperations();
 
       act(() => {
-        result.current.changeNodeFormat('p1', 'MARKDOWN');
+        result.current.changeNodeFormat('p1', 'MARKDOWN_MINIMAL');
       });
 
       expect(mockCommit).toHaveBeenCalledTimes(1);
       const newDoc = mockCommit.mock.calls[0][0] as DocumentRootNode;
       const h1 = newDoc.children[0] as HeadingDocumentNode;
       const p1 = h1.children[0] as ContentDocumentNode;
-      expect(p1.format).toBe('MARKDOWN');
+      expect(p1.format).toBe('MARKDOWN_MINIMAL');
       expect(p1.contents).toEqual({ de: 'First paragraph' });
     });
 
@@ -4988,7 +4959,30 @@ describe('useTreeOperations', () => {
   });
 
   describe('changeNodeTypes — format preservation/reset', () => {
-    test('preserves an allowed format when converting content → footnote (NEWLINES is allowed on both)', () => {
+    test('resets to TEXT when converting content (NEWLINES) → footnote (NEWLINES not allowed)', () => {
+      const docWithMarkdown = inSection([
+        {
+          id: 'p',
+          number: null,
+          type: 'CONTENT',
+          format: 'NEWLINES',
+          contents: { de: 'preserved' },
+          children: [],
+        } as ContentDocumentNode,
+      ]);
+      const { result } = renderTreeOperations(docWithMarkdown);
+
+      act(() => {
+        result.current.changeNodeTypes(['p'], 'FOOTNOTE');
+      });
+
+      const newDoc = mockCommit.mock.calls[0][0] as DocumentRootNode;
+      const f = sectionOf(newDoc)[0] as FootnoteDocumentNode;
+      expect(f.type).toBe('FOOTNOTE');
+      expect(f.format).toBe('TEXT');
+    });
+
+    test('resets to TEXT when converting content (NEWLINES) → heading (NEWLINES not allowed)', () => {
       const docWithMarkdown: DocumentRootNode = {
         id: 'root',
         type: 'DOCUMENT',
@@ -4998,34 +4992,7 @@ describe('useTreeOperations', () => {
             number: null,
             type: 'CONTENT',
             format: 'NEWLINES',
-            contents: { de: 'preserved' },
-            children: [],
-          } as ContentDocumentNode,
-        ],
-      };
-      const { result } = renderTreeOperations(docWithMarkdown);
-
-      act(() => {
-        result.current.changeNodeTypes(['p'], 'FOOTNOTE');
-      });
-
-      const newDoc = mockCommit.mock.calls[0][0] as DocumentRootNode;
-      const f = newDoc.children[0] as FootnoteDocumentNode;
-      expect(f.type).toBe('FOOTNOTE');
-      expect(f.format).toBe('NEWLINES');
-    });
-
-    test('resets to TEXT when converting content (MARKDOWN) → heading (MARKDOWN not allowed)', () => {
-      const docWithMarkdown: DocumentRootNode = {
-        id: 'root',
-        type: 'DOCUMENT',
-        children: [
-          {
-            id: 'p',
-            number: null,
-            type: 'CONTENT',
-            format: 'MARKDOWN',
-            contents: { de: '**bold**' },
+            contents: { de: 'one\ntwo' },
             children: [],
           } as ContentDocumentNode,
         ],
@@ -5041,7 +5008,7 @@ describe('useTreeOperations', () => {
       expect(h.type).toBe('HEADING');
       expect(h.format).toBe('TEXT');
       // contents preserved
-      expect(h.contents.de).toBe('**bold**');
+      expect(h.contents.de).toBe('one\ntwo');
     });
 
     test('preserves NEWLINES when converting heading → content (still allowed)', () => {
@@ -5488,9 +5455,7 @@ describe('useTreeOperations', () => {
       expect(merged.format).toBe('NEWLINES');
     });
 
-    test('merging NEWLINES+MARKDOWN content nodes uses MARKDOWN and joins with a blank line', () => {
-      // A single `\n` renders as a space in markdown, so paragraph breaks need
-      // `\n\n` — otherwise the merge would visually concatenate the prose.
+    test('merging NEWLINES+MARKDOWN_MINIMAL content nodes uses MARKDOWN_MINIMAL', () => {
       const doc: DocumentRootNode = {
         id: 'root',
         type: 'DOCUMENT',
@@ -5507,7 +5472,7 @@ describe('useTreeOperations', () => {
             id: 'pB',
             number: null,
             type: 'CONTENT',
-            format: 'MARKDOWN',
+            format: 'MARKDOWN_MINIMAL',
             contents: { de: 'b' },
             children: [],
           },
@@ -5519,8 +5484,8 @@ describe('useTreeOperations', () => {
       });
       const newDoc = mockCommit.mock.calls[0][0] as DocumentRootNode;
       const merged = newDoc.children[0] as ContentDocumentNode;
-      expect(merged.format).toBe('MARKDOWN');
-      expect(merged.contents.de).toBe('a\n\nb');
+      expect(merged.format).toBe('MARKDOWN_MINIMAL');
+      expect(merged.contents.de).toBe('a\nb');
     });
 
     test('merging content nodes concatenates footnote children in source order', () => {
@@ -5695,7 +5660,7 @@ describe('useTreeOperations', () => {
       expect(merged.children.map((c) => c.id)).toEqual(['pA1', 'pB1']);
     });
 
-    test('merging two footnote nodes joins contents with newlines and floors format to NEWLINES', () => {
+    test('merging two footnote nodes joins contents with a space and keeps a footnote format', () => {
       const doc: DocumentRootNode = {
         id: 'root',
         type: 'DOCUMENT',
@@ -5733,8 +5698,8 @@ describe('useTreeOperations', () => {
       const holder = newDoc.children[0] as ContentDocumentNode;
       expect(holder.children.map((c) => c.id)).toEqual(['fnA']);
       const merged = holder.children[0] as FootnoteDocumentNode;
-      expect(merged.contents.de).toBe('first\nsecond');
-      expect(merged.format).toBe('NEWLINES');
+      expect(merged.contents.de).toBe('first second');
+      expect(merged.format).toBe('TEXT');
     });
 
     test('merging two list_items concatenates their children', () => {
