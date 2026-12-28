@@ -336,6 +336,21 @@ async function updateEntryTreeImpl(id: string, tree: DocumentRootNode): Promise<
   // refreshed on the next structural change or on view transition.
 }
 
+/**
+ * The entry with its tree replaced. The tree comes from the editor and so has the current
+ * shape, while `existing` is the raw record and may predate it (migrations run on read, not in
+ * the store). Its `schemaVersion` has to move along, or the next load migrates the tree again.
+ */
+function withTree(existing: StoredDocumentEntry, tree: DocumentRootNode): StoredDocumentEntry {
+  return {
+    ...existing,
+    schemaVersion: SCHEMA_VERSION,
+    tree,
+    updatedAt: Date.now(),
+    byteSize: computeByteSize(tree, existing.source),
+  };
+}
+
 async function attemptUpdate(id: string, tree: DocumentRootNode): Promise<void> {
   checkWriteFailHook();
 
@@ -347,13 +362,7 @@ async function attemptUpdate(id: string, tree: DocumentRootNode): Promise<void> 
     tx.abort();
     throw new Error(`Cannot update missing entry: ${id}`);
   }
-  const updated: StoredDocumentEntry = {
-    ...existing,
-    tree,
-    updatedAt: Date.now(),
-    byteSize: computeByteSize(tree, existing.source),
-  };
-  store.put(updated);
+  store.put(withTree(existing, tree));
   await awaitTransaction(tx);
 }
 
@@ -399,12 +408,7 @@ async function projectUpdatedEntry(
   const existing = await promisifyRequest<StoredDocumentEntry | undefined>(store.get(id));
   await awaitTransaction(tx);
   if (!existing) return null;
-  return {
-    ...existing,
-    tree,
-    updatedAt: Date.now(),
-    byteSize: computeByteSize(tree, existing.source),
-  };
+  return withTree(existing, tree);
 }
 
 export async function loadEntry(id: string): Promise<RecentEntry | null> {

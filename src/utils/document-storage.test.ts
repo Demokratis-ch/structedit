@@ -11,6 +11,7 @@ import {
   listRecents,
   loadEntry,
   MAX_RECENTS,
+  SCHEMA_VERSION,
   StorageQuotaUnresolvableError,
   subscribeToStructuralChanges,
   updateEntryName,
@@ -417,6 +418,60 @@ describe('document-storage', () => {
         expect(first.id).toBe('future-id');
         expect(first.name).toBe('futuristic.docx');
       }
+    });
+
+    // A valid v1 record (lowercase node types), as an older build would have left it behind.
+    function makeV1Record(): Record<string, unknown> {
+      return {
+        id: 'v1-id',
+        schemaVersion: 1,
+        name: 'old.docx',
+        subtitle: null,
+        language: 'de',
+        tree: { id: 'r', type: 'document', children: [] },
+        source: { kind: 'docx', mime: 'x', bytes: new ArrayBuffer(0), originalFilename: null },
+        createdAt: 1,
+        updatedAt: 1,
+        byteSize: 0,
+      };
+    }
+
+    async function readRawRecord(id: string): Promise<Record<string, unknown>> {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open('structedit', 1);
+        req.onsuccess = () => {
+          const db = req.result;
+          const get = db.transaction('documents', 'readonly').objectStore('documents').get(id);
+          get.onsuccess = () => {
+            db.close();
+            resolve(get.result);
+          };
+          get.onerror = () => reject(get.error);
+        };
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    it('stores the current schemaVersion when autosave writes a migrated tree', async () => {
+      await writeRawRecord(makeV1Record());
+      const loaded = await loadEntry('v1-id');
+      if (!loaded || 'status' in loaded) throw new Error('expected valid entry');
+
+      await updateEntryTree('v1-id', loaded.tree);
+
+      const raw = await readRawRecord('v1-id');
+      expect(raw.tree).toEqual({ id: 'r', type: 'DOCUMENT', children: [] });
+      expect(raw.schemaVersion).toBe(SCHEMA_VERSION);
+    });
+
+    it('keeps the old schemaVersion on a rename, which leaves the old tree in place', async () => {
+      await writeRawRecord(makeV1Record());
+
+      await updateEntryName('v1-id', 'renamed');
+
+      const raw = await readRawRecord('v1-id');
+      expect(raw.tree).toEqual({ id: 'r', type: 'document', children: [] });
+      expect(raw.schemaVersion).toBe(1);
     });
 
     it('lets the user delete an incompatible entry', async () => {

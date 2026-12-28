@@ -173,6 +173,11 @@ Every stored entry SHALL carry a `schemaVersion: number` field. On read, the sys
 - **WHEN** an entry written with the current `SCHEMA_VERSION` is read back
 - **THEN** `migrateEntry` returns the full `StoredDocumentEntry` shape with a valid tree
 
+#### Scenario: Autosaving a migrated entry stores the current version
+
+- **WHEN** an entry with an older `schemaVersion` is loaded and autosave writes its tree back
+- **THEN** the stored entry carries the current `SCHEMA_VERSION`, so the tree is not migrated again on the next load
+
 #### Scenario: An entry with an invalid tree is flagged incompatible
 
 - **WHEN** an entry exists whose `tree` fails `isValidDocument`
