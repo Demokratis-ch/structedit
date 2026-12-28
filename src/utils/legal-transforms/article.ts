@@ -62,7 +62,7 @@ function processChildren(
       const language = Object.keys(contentNode.contents)[0] as Language;
       currentArticle = {
         id: generateId(),
-        number: articleMatch.number,
+        numbers: { [language]: articleMatch.number },
         type: 'HEADING',
         format: 'TEXT',
         contents: { [language]: articleMatch.rest },

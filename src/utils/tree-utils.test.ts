@@ -6,6 +6,7 @@ import type {
   ListDocumentNode,
   ListItemDocumentNode,
 } from '../types/document';
+import { withNumberIn } from './numbers';
 import {
   buildIndices,
   changeNodeFormat,
@@ -25,12 +26,12 @@ const createListItem = (
   content: string
 ): ListItemDocumentNode => ({
   id,
-  number,
+  numbers: number ? { de: number } : {},
   type: 'LIST_ITEM',
   children: [
     {
       id: `${id}-content`,
-      number: null,
+      numbers: {},
       type: 'CONTENT',
       format: 'TEXT',
       contents: { de: content },
@@ -46,14 +47,14 @@ const createTestDocument = (): DocumentRootNode => ({
   children: [
     {
       id: 'h1',
-      number: '1',
+      numbers: { de: '1' },
       type: 'HEADING',
       format: 'TEXT',
       contents: { de: 'First Heading' },
       children: [
         {
           id: 'p1',
-          number: null,
+          numbers: {},
           type: 'CONTENT',
           format: 'TEXT',
           contents: { de: 'First paragraph' },
@@ -61,14 +62,14 @@ const createTestDocument = (): DocumentRootNode => ({
         },
         {
           id: 'h2',
-          number: '1.1',
+          numbers: { de: '1.1' },
           type: 'HEADING',
           format: 'TEXT',
           contents: { de: 'Nested Heading' },
           children: [
             {
               id: 'p2',
-              number: null,
+              numbers: {},
               type: 'CONTENT',
               format: 'TEXT',
               contents: { de: 'Nested paragraph' },
@@ -80,7 +81,7 @@ const createTestDocument = (): DocumentRootNode => ({
     },
     {
       id: 'h1b',
-      number: '2',
+      numbers: { de: '2' },
       type: 'HEADING',
       format: 'TEXT',
       contents: { de: 'Second Heading' },
@@ -190,7 +191,7 @@ describe('updateNodeAtPath', () => {
 describe('insertNodeAtPath', () => {
   const newNode: ContentDocumentNode = {
     id: 'new',
-    number: null,
+    numbers: {},
     type: 'CONTENT',
     format: 'TEXT',
     contents: { de: 'New content' },
@@ -230,7 +231,7 @@ describe('insertNodeAtPath', () => {
     const doc = createTestDocument();
     const newHeading: HeadingDocumentNode = {
       id: 'h1c',
-      number: '3',
+      numbers: { de: '3' },
       type: 'HEADING',
       format: 'TEXT',
       contents: { de: 'Third Heading' },
@@ -346,28 +347,28 @@ describe('buildIndices', () => {
       children: [
         {
           id: 'h1',
-          number: null,
+          numbers: {},
           type: 'HEADING',
           format: 'TEXT',
           contents: { de: 'Level 1' },
           children: [
             {
               id: 'h2',
-              number: null,
+              numbers: {},
               type: 'HEADING',
               format: 'TEXT',
               contents: { de: 'Level 2' },
               children: [
                 {
                   id: 'h3',
-                  number: null,
+                  numbers: {},
                   type: 'HEADING',
                   format: 'TEXT',
                   contents: { de: 'Level 3' },
                   children: [
                     {
                       id: 'p',
-                      number: null,
+                      numbers: {},
                       type: 'CONTENT',
                       format: 'TEXT',
                       contents: { de: 'Deep content' },
@@ -455,7 +456,6 @@ describe('flattenForRendering', () => {
       children: [
         {
           id: 'list1',
-          number: null,
           type: 'LIST',
           children: [
             createListItem('item1', '1.', 'First item'),
@@ -481,13 +481,11 @@ describe('mergeAdjacentLists', () => {
       children: [
         {
           id: 'list1',
-          number: null,
           type: 'LIST',
           children: [createListItem('item1', '1.', 'Item 1')],
         },
         {
           id: 'list2',
-          number: null,
           type: 'LIST',
           children: [createListItem('item2', '1.', 'Item 2')],
         },
@@ -511,19 +509,16 @@ describe('mergeAdjacentLists', () => {
       children: [
         {
           id: 'list1',
-          number: null,
           type: 'LIST',
           children: [createListItem('item1', null, 'A')],
         },
         {
           id: 'list2',
-          number: null,
           type: 'LIST',
           children: [createListItem('item2', null, 'B')],
         },
         {
           id: 'list3',
-          number: null,
           type: 'LIST',
           children: [createListItem('item3', null, 'C')],
         },
@@ -544,13 +539,12 @@ describe('mergeAdjacentLists', () => {
       children: [
         {
           id: 'list1',
-          number: null,
           type: 'LIST',
           children: [createListItem('item1', null, 'A')],
         },
         {
           id: 'content1',
-          number: null,
+          numbers: {},
           type: 'CONTENT',
           format: 'TEXT',
           contents: { de: 'Separator' },
@@ -558,7 +552,6 @@ describe('mergeAdjacentLists', () => {
         },
         {
           id: 'list2',
-          number: null,
           type: 'LIST',
           children: [createListItem('item2', null, 'B')],
         },
@@ -577,7 +570,7 @@ describe('mergeAdjacentLists', () => {
       children: [
         {
           id: 'p1',
-          number: null,
+          numbers: {},
           type: 'CONTENT',
           format: 'TEXT',
           contents: { de: 'A' },
@@ -585,7 +578,7 @@ describe('mergeAdjacentLists', () => {
         },
         {
           id: 'p2',
-          number: null,
+          numbers: {},
           type: 'CONTENT',
           format: 'TEXT',
           contents: { de: 'B' },
@@ -606,20 +599,18 @@ describe('mergeAdjacentLists', () => {
       children: [
         {
           id: 'heading1',
-          number: '1',
+          numbers: { de: '1' },
           type: 'HEADING',
           format: 'TEXT',
           contents: { de: 'Heading' },
           children: [
             {
               id: 'list1',
-              number: null,
               type: 'LIST',
               children: [createListItem('item1', null, 'A')],
             },
             {
               id: 'list2',
-              number: null,
               type: 'LIST',
               children: [createListItem('item2', null, 'B')],
             },
@@ -643,13 +634,11 @@ describe('mergeAdjacentLists', () => {
       children: [
         {
           id: 'list1',
-          number: null,
           type: 'LIST',
           children: [createListItem('item1', null, 'A')],
         },
         {
           id: 'list2',
-          number: null,
           type: 'LIST',
           children: [createListItem('item2', null, 'B')],
         },
@@ -672,12 +661,12 @@ describe('nested lists', () => {
     nestedItems: { id: string; number: string | null; content: string }[]
   ): ListItemDocumentNode => ({
     id: itemId,
-    number: itemNumber,
+    numbers: withNumberIn({}, 'de', itemNumber),
     type: 'LIST_ITEM',
     children: [
       {
         id: `${itemId}-content`,
-        number: null,
+        numbers: {},
         type: 'CONTENT',
         format: 'TEXT',
         contents: { de: itemContent },
@@ -685,7 +674,6 @@ describe('nested lists', () => {
       } as ContentDocumentNode,
       {
         id: nestedListId,
-        number: null,
         type: 'LIST',
         children: nestedItems.map((ni) => createListItem(ni.id, ni.number, ni.content)),
       },
@@ -699,7 +687,6 @@ describe('nested lists', () => {
       children: [
         {
           id: 'list1',
-          number: null,
           type: 'LIST',
           children: [
             createListItem('item1', '1.', 'First item'),
@@ -745,7 +732,6 @@ describe('nested lists', () => {
       children: [
         {
           id: 'list1',
-          number: null,
           type: 'LIST',
           children: [
             createListItem('item1', '1.', 'First'),
@@ -780,7 +766,6 @@ describe('nested lists', () => {
       children: [
         {
           id: 'list1',
-          number: null,
           type: 'LIST',
           children: [
             createListItemWithNestedList('item1', '1.', 'First', 'nested', [
@@ -809,7 +794,6 @@ describe('nested lists', () => {
       children: [
         {
           id: 'list1',
-          number: null,
           type: 'LIST',
           children: [
             createListItemWithNestedList('item1', '1.', 'First', 'nested', [
@@ -846,7 +830,6 @@ describe('nested lists', () => {
       children: [
         {
           id: 'list1',
-          number: null,
           type: 'LIST',
           children: [
             createListItemWithNestedList('item1', '1.', 'First', 'nested', [
@@ -873,7 +856,6 @@ describe('nested lists', () => {
       children: [
         {
           id: 'list1',
-          number: null,
           type: 'LIST',
           children: [
             createListItemWithNestedList('item1', '1.', 'First', 'nested', [
@@ -899,7 +881,6 @@ describe('nested lists', () => {
       children: [
         {
           id: 'list1',
-          number: null,
           type: 'LIST',
           children: [
             createListItem('item1', '1.', 'First'),
@@ -978,7 +959,6 @@ describe('changeNodeFormat', () => {
       children: [
         {
           id: 'list1',
-          number: null,
           type: 'LIST',
           children: [],
         },

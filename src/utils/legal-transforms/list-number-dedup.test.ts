@@ -23,8 +23,8 @@ describe('listNumberDedupTransform', () => {
     const result = listNumberDedupTransform(input, 'de');
 
     const listNode = result.children[0] as ListDocumentNode;
-    expect((listNode.children[0] as NumberedDocumentNode).number).toBe('1');
-    expect((listNode.children[1] as NumberedDocumentNode).number).toBe('2');
+    expect((listNode.children[0] as NumberedDocumentNode).numbers.de).toBe('1');
+    expect((listNode.children[1] as NumberedDocumentNode).numbers.de).toBe('2');
   });
 
   it('strips number prefix from content text', () => {
@@ -59,9 +59,9 @@ describe('listNumberDedupTransform', () => {
     const c2 = result.children[2] as ContentDocumentNode;
 
     // The Absatznummer keeps its superscript formatting in the number field.
-    expect(c0.number).toBe('^1^');
-    expect(c1.number).toBe('^2^');
-    expect(c2.number).toBe('^3^');
+    expect(c0.numbers.de).toBe('^1^');
+    expect(c1.numbers.de).toBe('^2^');
+    expect(c2.numbers.de).toBe('^3^');
 
     expect(c0.contents.de).toBe('Dieser Erlass regelt das Bildungswesen in der Volksschule.');
     expect(c0.format).toBe('TEXT');
@@ -91,8 +91,8 @@ describe('listNumberDedupTransform', () => {
     const result = listNumberDedupTransform(input, 'de');
 
     const listNode = result.children[0] as ListDocumentNode;
-    expect((listNode.children[0] as NumberedDocumentNode).number).toBe('1.');
-    expect((listNode.children[1] as NumberedDocumentNode).number).toBe('2.');
+    expect((listNode.children[0] as NumberedDocumentNode).numbers.de).toBe('1.');
+    expect((listNode.children[1] as NumberedDocumentNode).numbers.de).toBe('2.');
 
     const content0 = (listNode.children[0] as ListItemDocumentNode)
       .children[0] as ContentDocumentNode;
@@ -111,9 +111,9 @@ describe('listNumberDedupTransform', () => {
     const result = listNumberDedupTransform(input, 'de');
 
     const listNode = result.children[0] as ListDocumentNode;
-    expect((listNode.children[0] as NumberedDocumentNode).number).toBe('1');
-    expect((listNode.children[1] as NumberedDocumentNode).number).toBe('1bis');
-    expect((listNode.children[2] as NumberedDocumentNode).number).toBe('2');
+    expect((listNode.children[0] as NumberedDocumentNode).numbers.de).toBe('1');
+    expect((listNode.children[1] as NumberedDocumentNode).numbers.de).toBe('1bis');
+    expect((listNode.children[2] as NumberedDocumentNode).numbers.de).toBe('2');
   });
 
   it('applies recursively to nested structures', () => {
@@ -130,8 +130,8 @@ describe('listNumberDedupTransform', () => {
 
     const h = result.children[0] as HeadingDocumentNode;
     const listNode = h.children[0] as ListDocumentNode;
-    expect((listNode.children[0] as NumberedDocumentNode).number).toBe('1');
-    expect((listNode.children[1] as NumberedDocumentNode).number).toBe('2');
+    expect((listNode.children[0] as NumberedDocumentNode).numbers.de).toBe('1');
+    expect((listNode.children[1] as NumberedDocumentNode).numbers.de).toBe('2');
   });
 
   it('preserves non-list nodes unchanged', () => {
@@ -148,7 +148,6 @@ describe('listNumberDedupTransform', () => {
     const input = createDoc([
       {
         id: 'test',
-        number: null,
         type: 'LIST' as const,
         children: [],
       },
@@ -164,12 +163,11 @@ describe('listNumberDedupTransform', () => {
     const input = createDoc([
       {
         id: 'outer-list',
-        number: null,
         type: 'LIST' as const,
         children: [
           {
             id: 'outer-item',
-            number: '1.',
+            numbers: { de: '1.' },
             type: 'LIST_ITEM' as const,
             children: [
               content('1 Outer text'),
@@ -189,14 +187,14 @@ describe('listNumberDedupTransform', () => {
     const outerItem = outerList.children[0] as ListItemDocumentNode;
 
     // Outer item should be deduped
-    expect((outerItem as NumberedDocumentNode).number).toBe('1');
+    expect((outerItem as NumberedDocumentNode).numbers.de).toBe('1');
     const outerContent = outerItem.children[0] as ContentDocumentNode;
     expect(outerContent.contents.de).toBe('Outer text');
 
     // Inner list should also be deduped
     const innerList = outerItem.children[1] as ListDocumentNode;
-    expect((innerList.children[0] as NumberedDocumentNode).number).toBe('1');
-    expect((innerList.children[1] as NumberedDocumentNode).number).toBe('2');
+    expect((innerList.children[0] as NumberedDocumentNode).numbers.de).toBe('1');
+    expect((innerList.children[1] as NumberedDocumentNode).numbers.de).toBe('2');
 
     const innerContent0 = (innerList.children[0] as ListItemDocumentNode)
       .children[0] as ContentDocumentNode;
@@ -211,12 +209,11 @@ describe('listNumberDedupTransform', () => {
     const input = createDoc([
       {
         id: 'outer-list',
-        number: null,
         type: 'LIST' as const,
         children: [
           {
             id: 'item-with-nested-only',
-            number: '1.',
+            numbers: { de: '1.' },
             type: 'LIST_ITEM' as const,
             children: [list([{ number: '1.', content: '1 Sub item' }])],
           },
@@ -233,7 +230,7 @@ describe('listNumberDedupTransform', () => {
     // The nested list should still be processed
     const innerList = outerItem.children[0] as ListDocumentNode;
     expect(innerList.type).toBe('LIST');
-    expect((innerList.children[0] as NumberedDocumentNode).number).toBe('1');
+    expect((innerList.children[0] as NumberedDocumentNode).numbers.de).toBe('1');
   });
 
   it('preserves the document id', () => {
@@ -256,16 +253,15 @@ describe('listNumberDedupTransform', () => {
       }[]
     ): ListDocumentNode => ({
       id: generateId(),
-      number: null,
       type: 'LIST' as const,
       children: items.map((item) => ({
         id: generateId(),
-        number: item.itemNumber,
+        numbers: { de: item.itemNumber },
         type: 'LIST_ITEM' as const,
         children: [
           {
             id: generateId(),
-            number: null,
+            numbers: {},
             type: 'CONTENT' as const,
             format: item.format ?? 'MARKDOWN_MINIMAL',
             contents: { de: item.mdContent },
@@ -286,7 +282,7 @@ describe('listNumberDedupTransform', () => {
       expect(result.children).toHaveLength(1);
       expect(result.children[0].type).toBe('CONTENT');
       const c = result.children[0] as ContentDocumentNode;
-      expect(c.number).toBe('^1^');
+      expect(c.numbers.de).toBe('^1^');
       expect(c.contents.de).toBe('Dieser Erlass regelt das Bildungswesen.');
     });
 
@@ -303,9 +299,9 @@ describe('listNumberDedupTransform', () => {
 
       expect(result.children).toHaveLength(3);
       expect(result.children.every((c) => c.type === 'CONTENT')).toBe(true);
-      expect((result.children[0] as ContentDocumentNode).number).toBe('^1^');
-      expect((result.children[1] as ContentDocumentNode).number).toBe('^2^');
-      expect((result.children[2] as ContentDocumentNode).number).toBe('^3^');
+      expect((result.children[0] as ContentDocumentNode).numbers.de).toBe('^1^');
+      expect((result.children[1] as ContentDocumentNode).numbers.de).toBe('^2^');
+      expect((result.children[2] as ContentDocumentNode).numbers.de).toBe('^3^');
       expect((result.children[0] as ContentDocumentNode).contents.de).toBe('A');
       expect((result.children[1] as ContentDocumentNode).contents.de).toBe('B');
       expect((result.children[2] as ContentDocumentNode).contents.de).toBe('C');
@@ -316,17 +312,16 @@ describe('listNumberDedupTransform', () => {
       const input = createDoc([
         {
           id: 'mixed',
-          number: null,
           type: 'LIST' as const,
           children: [
             {
               id: 'i1',
-              number: '1.',
+              numbers: { de: '1.' },
               type: 'LIST_ITEM' as const,
               children: [
                 {
                   id: 'i1c',
-                  number: null,
+                  numbers: {},
                   type: 'CONTENT' as const,
                   format: 'TEXT',
                   contents: { de: 'Plain list item' },
@@ -336,12 +331,12 @@ describe('listNumberDedupTransform', () => {
             },
             {
               id: 'i2',
-              number: '2.',
+              numbers: { de: '2.' },
               type: 'LIST_ITEM' as const,
               children: [
                 {
                   id: 'i2c',
-                  number: null,
+                  numbers: {},
                   type: 'CONTENT' as const,
                   format: 'MARKDOWN_MINIMAL',
                   contents: { de: '^2^ Absatz text' },
@@ -351,12 +346,12 @@ describe('listNumberDedupTransform', () => {
             },
             {
               id: 'i3',
-              number: '3.',
+              numbers: { de: '3.' },
               type: 'LIST_ITEM' as const,
               children: [
                 {
                   id: 'i3c',
-                  number: null,
+                  numbers: {},
                   type: 'CONTENT' as const,
                   format: 'TEXT',
                   contents: { de: 'Another plain item' },
@@ -378,15 +373,15 @@ describe('listNumberDedupTransform', () => {
 
       const firstList = result.children[0] as ListDocumentNode;
       expect(firstList.children).toHaveLength(1);
-      expect((firstList.children[0] as NumberedDocumentNode).number).toBe('1.');
+      expect((firstList.children[0] as NumberedDocumentNode).numbers.de).toBe('1.');
 
       const absatz = result.children[1] as ContentDocumentNode;
-      expect(absatz.number).toBe('^2^');
+      expect(absatz.numbers.de).toBe('^2^');
       expect(absatz.contents.de).toBe('Absatz text');
 
       const secondList = result.children[2] as ListDocumentNode;
       expect(secondList.children).toHaveLength(1);
-      expect((secondList.children[0] as NumberedDocumentNode).number).toBe('3.');
+      expect((secondList.children[0] as NumberedDocumentNode).numbers.de).toBe('3.');
       expect(isValidDocument(result)).toBe(true);
     });
 
@@ -394,17 +389,16 @@ describe('listNumberDedupTransform', () => {
       const input = createDoc([
         {
           id: 'outer',
-          number: null,
           type: 'LIST' as const,
           children: [
             {
               id: 'i1',
-              number: '1.',
+              numbers: { de: '1.' },
               type: 'LIST_ITEM' as const,
               children: [
                 {
                   id: 'i1c',
-                  number: null,
+                  numbers: {},
                   type: 'CONTENT' as const,
                   format: 'MARKDOWN_MINIMAL',
                   contents: { de: '^1^ Absatz with sublist' },
@@ -412,7 +406,6 @@ describe('listNumberDedupTransform', () => {
                 },
                 {
                   id: 'sub',
-                  number: null,
                   type: 'LIST' as const,
                   children: [],
                 },
@@ -430,7 +423,7 @@ describe('listNumberDedupTransform', () => {
       expect(outerList.type).toBe('LIST');
       const li = outerList.children[0] as ListItemDocumentNode;
       expect(li.type).toBe('LIST_ITEM');
-      expect((li as NumberedDocumentNode).number).toBe('1');
+      expect((li as NumberedDocumentNode).numbers.de).toBe('1');
       const content = li.children[0] as ContentDocumentNode;
       expect(content.type).toBe('CONTENT');
       expect(content.contents.de).toBe('Absatz with sublist');
@@ -440,24 +433,23 @@ describe('listNumberDedupTransform', () => {
       const input = createDoc([
         {
           id: 'outer',
-          number: null,
           type: 'LIST' as const,
           children: [
             {
               id: 'i1',
-              number: '1.',
+              numbers: { de: '1.' },
               type: 'LIST_ITEM' as const,
               children: [
                 {
                   id: 'i1c',
-                  number: null,
+                  numbers: {},
                   type: 'CONTENT' as const,
                   format: 'MARKDOWN_MINIMAL',
                   contents: { de: '^1^ Text with footnote' },
                   children: [
                     {
                       id: 'fn',
-                      number: 'i.',
+                      numbers: { de: 'i.' },
                       type: 'FOOTNOTE' as const,
                       contents: { de: 'A footnote' },
                       format: 'TEXT',
@@ -475,7 +467,7 @@ describe('listNumberDedupTransform', () => {
       expect(result.children).toHaveLength(1);
       expect(result.children[0].type).toBe('CONTENT');
       const c = result.children[0] as ContentDocumentNode;
-      expect(c.number).toBe('^1^');
+      expect(c.numbers.de).toBe('^1^');
       expect(c.contents.de).toBe('Text with footnote');
       expect(c.children).toHaveLength(1);
       expect(c.children[0].type).toBe('FOOTNOTE');
@@ -494,9 +486,9 @@ describe('listNumberDedupTransform', () => {
       const result = listNumberDedupTransform(input, 'de');
 
       expect(result.children).toHaveLength(3);
-      expect((result.children[0] as ContentDocumentNode).number).toBe('^1^');
-      expect((result.children[1] as ContentDocumentNode).number).toBe('^1bis^');
-      expect((result.children[2] as ContentDocumentNode).number).toBe('^2^');
+      expect((result.children[0] as ContentDocumentNode).numbers.de).toBe('^1^');
+      expect((result.children[1] as ContentDocumentNode).numbers.de).toBe('^1bis^');
+      expect((result.children[2] as ContentDocumentNode).numbers.de).toBe('^2^');
     });
 
     it('preserves the original list id on the first emitted segment after a split', () => {
@@ -504,17 +496,16 @@ describe('listNumberDedupTransform', () => {
       const input = createDoc([
         {
           id: originalId,
-          number: null,
           type: 'LIST' as const,
           children: [
             {
               id: 'i1',
-              number: '1.',
+              numbers: { de: '1.' },
               type: 'LIST_ITEM' as const,
               children: [
                 {
                   id: 'i1c',
-                  number: null,
+                  numbers: {},
                   type: 'CONTENT' as const,
                   format: 'TEXT',
                   contents: { de: 'Plain item' },
@@ -524,12 +515,12 @@ describe('listNumberDedupTransform', () => {
             },
             {
               id: 'i2',
-              number: '2.',
+              numbers: { de: '2.' },
               type: 'LIST_ITEM' as const,
               children: [
                 {
                   id: 'i2c',
-                  number: null,
+                  numbers: {},
                   type: 'CONTENT' as const,
                   format: 'MARKDOWN_MINIMAL',
                   contents: { de: '^2^ Absatz' },

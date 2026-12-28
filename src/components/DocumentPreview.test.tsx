@@ -20,14 +20,14 @@ describe('DocumentPreview', () => {
   test('renders heading nodes with correct heading levels based on depth', () => {
     const doc = makeDoc({
       id: 'h1',
-      number: null,
+      numbers: {},
       type: 'HEADING',
       format: 'TEXT',
       contents: { de: 'Top Heading' },
       children: [
         {
           id: 'h2',
-          number: null,
+          numbers: {},
           type: 'HEADING',
           format: 'TEXT',
           contents: { de: 'Sub Heading' },
@@ -44,7 +44,7 @@ describe('DocumentPreview', () => {
   test('renders heading number before heading text', () => {
     const doc = makeDoc({
       id: 'h1',
-      number: 'Art. 1',
+      numbers: { de: 'Art. 1' },
       type: 'HEADING',
       format: 'TEXT',
       contents: { de: 'Gegenstand' },
@@ -60,14 +60,14 @@ describe('DocumentPreview', () => {
   test('renders content nodes as paragraphs', () => {
     const doc = makeDoc({
       id: 'h1',
-      number: null,
+      numbers: {},
       type: 'HEADING',
       format: 'TEXT',
       contents: { de: 'Title' },
       children: [
         {
           id: 'c1',
-          number: null,
+          numbers: {},
           type: 'CONTENT',
           format: 'TEXT',
           contents: { de: 'First paragraph text.' },
@@ -83,14 +83,14 @@ describe('DocumentPreview', () => {
   test('renders content node number without auto-superscript wrapper', () => {
     const doc = makeDoc({
       id: 'h1',
-      number: null,
+      numbers: {},
       type: 'HEADING',
       format: 'TEXT',
       contents: { de: 'Title' },
       children: [
         {
           id: 'c1',
-          number: '1',
+          numbers: { de: '1' },
           type: 'CONTENT',
           format: 'TEXT',
           contents: { de: 'Paragraph with number.' },
@@ -108,24 +108,23 @@ describe('DocumentPreview', () => {
   test('renders list items with their number labels', () => {
     const doc = makeDoc({
       id: 'h1',
-      number: null,
+      numbers: {},
       type: 'HEADING',
       format: 'TEXT',
       contents: { de: 'Title' },
       children: [
         {
           id: 'l1',
-          number: null,
           type: 'LIST',
           children: [
             {
               id: 'li1',
-              number: 'a)',
+              numbers: { de: 'a)' },
               type: 'LIST_ITEM',
               children: [
                 {
                   id: 'c1',
-                  number: null,
+                  numbers: {},
                   type: 'CONTENT',
                   format: 'TEXT',
                   contents: { de: 'First item text.' },
@@ -135,12 +134,12 @@ describe('DocumentPreview', () => {
             },
             {
               id: 'li2',
-              number: 'b)',
+              numbers: { de: 'b)' },
               type: 'LIST_ITEM',
               children: [
                 {
                   id: 'c2',
-                  number: null,
+                  numbers: {},
                   type: 'CONTENT',
                   format: 'TEXT',
                   contents: { de: 'Second item text.' },
@@ -166,21 +165,21 @@ describe('DocumentPreview', () => {
   test('renders footnotes in a collapsible details element', () => {
     const doc = makeDoc({
       id: 'h1',
-      number: null,
+      numbers: {},
       type: 'HEADING',
       format: 'TEXT',
       contents: { de: 'Title' },
       children: [
         {
           id: 'c1',
-          number: null,
+          numbers: {},
           type: 'CONTENT',
           format: 'TEXT',
           contents: { de: 'Some text.' },
           children: [
             {
               id: 'fn1',
-              number: '1',
+              numbers: { de: '1' },
               type: 'FOOTNOTE',
               format: 'TEXT',
               contents: { de: 'Footnote text here.' },
@@ -200,7 +199,7 @@ describe('DocumentPreview', () => {
   test('uses correct language content', () => {
     const doc = makeDoc({
       id: 'h1',
-      number: null,
+      numbers: {},
       type: 'HEADING',
       format: 'TEXT',
       contents: { de: 'German Title', fr: 'French Title' },
@@ -217,35 +216,35 @@ describe('DocumentPreview', () => {
   test('caps heading levels at h4 for deeply nested headings', () => {
     const doc = makeDoc({
       id: 'h1',
-      number: null,
+      numbers: {},
       type: 'HEADING',
       format: 'TEXT',
       contents: { de: 'Level 1' },
       children: [
         {
           id: 'h2',
-          number: null,
+          numbers: {},
           type: 'HEADING',
           format: 'TEXT',
           contents: { de: 'Level 2' },
           children: [
             {
               id: 'h3',
-              number: null,
+              numbers: {},
               type: 'HEADING',
               format: 'TEXT',
               contents: { de: 'Level 3' },
               children: [
                 {
                   id: 'h4',
-                  number: null,
+                  numbers: {},
                   type: 'HEADING',
                   format: 'TEXT',
                   contents: { de: 'Level 4' },
                   children: [
                     {
                       id: 'h5',
-                      number: null,
+                      numbers: {},
                       type: 'HEADING',
                       format: 'TEXT',
                       contents: { de: 'Level 5' },
@@ -269,14 +268,14 @@ describe('DocumentPreview', () => {
   test('renders footnotes that are direct children of a heading', () => {
     const doc = makeDoc({
       id: 'h1',
-      number: null,
+      numbers: {},
       type: 'HEADING',
       format: 'TEXT',
       contents: { de: 'Title' },
       children: [
         {
           id: 'c1',
-          number: null,
+          numbers: {},
           type: 'CONTENT',
           format: 'TEXT',
           contents: { de: 'Some text.' },
@@ -284,7 +283,7 @@ describe('DocumentPreview', () => {
         },
         {
           id: 'fn1',
-          number: '1',
+          numbers: { de: '1' },
           type: 'FOOTNOTE',
           format: 'TEXT',
           contents: { de: 'Heading-level footnote.' },
@@ -299,31 +298,30 @@ describe('DocumentPreview', () => {
   test('renders footnotes of a paragraph inside a list item', () => {
     const doc = makeDoc({
       id: 'h1',
-      number: null,
+      numbers: {},
       type: 'HEADING',
       format: 'TEXT',
       contents: { de: 'Title' },
       children: [
         {
           id: 'l1',
-          number: null,
           type: 'LIST',
           children: [
             {
               id: 'li1',
-              number: 'a)',
+              numbers: { de: 'a)' },
               type: 'LIST_ITEM',
               children: [
                 {
                   id: 'c1',
-                  number: null,
+                  numbers: {},
                   type: 'CONTENT',
                   format: 'TEXT',
                   contents: { de: 'Item text.' },
                   children: [
                     {
                       id: 'fn1',
-                      number: '1',
+                      numbers: { de: '1' },
                       type: 'FOOTNOTE',
                       format: 'TEXT',
                       contents: { de: 'List item footnote.' },
@@ -344,24 +342,23 @@ describe('DocumentPreview', () => {
   test('renders bullet points for list items without a number', () => {
     const doc = makeDoc({
       id: 'h1',
-      number: null,
+      numbers: {},
       type: 'HEADING',
       format: 'TEXT',
       contents: { de: 'Title' },
       children: [
         {
           id: 'l1',
-          number: null,
           type: 'LIST',
           children: [
             {
               id: 'li1',
-              number: null,
+              numbers: {},
               type: 'LIST_ITEM',
               children: [
                 {
                   id: 'c1',
-                  number: null,
+                  numbers: {},
                   type: 'CONTENT',
                   format: 'TEXT',
                   contents: { de: 'Unnumbered item.' },
@@ -383,24 +380,23 @@ describe('DocumentPreview', () => {
   test('list item number renders inline (not superscript) before content', () => {
     const doc = makeDoc({
       id: 'h1',
-      number: null,
+      numbers: {},
       type: 'HEADING',
       format: 'TEXT',
       contents: { de: 'Title' },
       children: [
         {
           id: 'l1',
-          number: null,
           type: 'LIST',
           children: [
             {
               id: 'li1',
-              number: '1.',
+              numbers: { de: '1.' },
               type: 'LIST_ITEM',
               children: [
                 {
                   id: 'c1',
-                  number: null,
+                  numbers: {},
                   type: 'CONTENT',
                   format: 'TEXT',
                   contents: { de: 'Numbered item text.' },
@@ -425,24 +421,23 @@ describe('DocumentPreview', () => {
   test('bullet and text share the same parent element', () => {
     const doc = makeDoc({
       id: 'h1',
-      number: null,
+      numbers: {},
       type: 'HEADING',
       format: 'TEXT',
       contents: { de: 'Title' },
       children: [
         {
           id: 'l1',
-          number: null,
           type: 'LIST',
           children: [
             {
               id: 'li1',
-              number: null,
+              numbers: {},
               type: 'LIST_ITEM',
               children: [
                 {
                   id: 'c1',
-                  number: null,
+                  numbers: {},
                   type: 'CONTENT',
                   format: 'TEXT',
                   contents: { de: 'Bullet item text.' },
@@ -464,14 +459,14 @@ describe('DocumentPreview', () => {
   test('renders a TOC with heading numbers, text, and nested indentation', () => {
     const doc = makeDoc({
       id: 'h1',
-      number: 'I.',
+      numbers: { de: 'I.' },
       type: 'HEADING',
       format: 'TEXT',
       contents: { de: 'Allgemeine Bestimmungen' },
       children: [
         {
           id: 'h2',
-          number: 'Art. 1',
+          numbers: { de: 'Art. 1' },
           type: 'HEADING',
           format: 'TEXT',
           contents: { de: 'Gegenstand' },
@@ -479,7 +474,7 @@ describe('DocumentPreview', () => {
         },
         {
           id: 'h3',
-          number: 'Art. 2',
+          numbers: { de: 'Art. 2' },
           type: 'HEADING',
           format: 'TEXT',
           contents: { de: 'Geltungsbereich' },
@@ -511,7 +506,7 @@ describe('DocumentPreview', () => {
     const onClick = vi.fn();
     const doc = makeDoc({
       id: 'h1',
-      number: 'I.',
+      numbers: { de: 'I.' },
       type: 'HEADING',
       format: 'TEXT',
       contents: { de: 'First Heading' },
@@ -530,7 +525,7 @@ describe('DocumentPreview', () => {
     const user = userEvent.setup();
     const doc = makeDoc({
       id: 'h1',
-      number: null,
+      numbers: {},
       type: 'HEADING',
       format: 'TEXT',
       contents: { de: 'Target Heading' },
@@ -557,7 +552,7 @@ describe('DocumentPreview', () => {
     const user = userEvent.setup();
     const doc = makeDoc({
       id: 'h1',
-      number: 'I.',
+      numbers: { de: 'I.' },
       type: 'HEADING',
       format: 'TEXT',
       contents: { de: 'First Heading' },
@@ -582,7 +577,7 @@ describe('DocumentPreview', () => {
   test('renders a drag handle next to the TOC when expanded', () => {
     const doc = makeDoc({
       id: 'h1',
-      number: 'I.',
+      numbers: { de: 'I.' },
       type: 'HEADING',
       format: 'TEXT',
       contents: { de: 'First Heading' },
@@ -597,7 +592,7 @@ describe('DocumentPreview', () => {
     const user = userEvent.setup();
     const doc = makeDoc({
       id: 'h1',
-      number: 'I.',
+      numbers: { de: 'I.' },
       type: 'HEADING',
       format: 'TEXT',
       contents: { de: 'First Heading' },
@@ -616,7 +611,7 @@ describe('DocumentPreview', () => {
     const user = userEvent.setup();
     const doc = makeDoc({
       id: 'h1',
-      number: 'I.',
+      numbers: { de: 'I.' },
       type: 'HEADING',
       format: 'TEXT',
       contents: { de: 'First Heading' },
@@ -640,7 +635,7 @@ describe('DocumentPreview', () => {
     test('renders content number with markdown bold', () => {
       const doc = makeDoc({
         id: 'c1',
-        number: '**1**',
+        numbers: { de: '**1**' },
         type: 'CONTENT',
         format: 'TEXT',
         contents: { de: 'Bold-numbered paragraph.' },
@@ -657,7 +652,7 @@ describe('DocumentPreview', () => {
     test('renders content number as superscript when markdown sup syntax is used', () => {
       const doc = makeDoc({
         id: 'c1',
-        number: '^1^',
+        numbers: { de: '^1^' },
         type: 'CONTENT',
         format: 'TEXT',
         contents: { de: 'Sup-numbered paragraph.' },
@@ -674,17 +669,16 @@ describe('DocumentPreview', () => {
     test('renders list item number with markdown italic', () => {
       const doc = makeDoc({
         id: 'l1',
-        number: null,
         type: 'LIST',
         children: [
           {
             id: 'li1',
-            number: '*a)*',
+            numbers: { de: '*a)*' },
             type: 'LIST_ITEM',
             children: [
               {
                 id: 'c1',
-                number: null,
+                numbers: {},
                 type: 'CONTENT',
                 format: 'TEXT',
                 contents: { de: 'Italic-marker item.' },
@@ -705,21 +699,21 @@ describe('DocumentPreview', () => {
     test('renders footnote number with markdown formatting', () => {
       const doc = makeDoc({
         id: 'h1',
-        number: null,
+        numbers: {},
         type: 'HEADING',
         format: 'TEXT',
         contents: { de: 'Title' },
         children: [
           {
             id: 'c1',
-            number: null,
+            numbers: {},
             type: 'CONTENT',
             format: 'TEXT',
             contents: { de: 'Some text.' },
             children: [
               {
                 id: 'fn1',
-                number: '^1^',
+                numbers: { de: '^1^' },
                 type: 'FOOTNOTE',
                 format: 'TEXT',
                 contents: { de: 'Footnote content.' },
@@ -739,7 +733,7 @@ describe('DocumentPreview', () => {
     test('renders heading number with markdown formatting', () => {
       const doc = makeDoc({
         id: 'h1',
-        number: '**Art. 1**',
+        numbers: { de: '**Art. 1**' },
         type: 'HEADING',
         format: 'TEXT',
         contents: { de: 'Gegenstand' },
@@ -756,7 +750,7 @@ describe('DocumentPreview', () => {
     test('renders TOC entry number with markdown formatting', () => {
       const doc = makeDoc({
         id: 'h1',
-        number: '**I.**',
+        numbers: { de: '**I.**' },
         type: 'HEADING',
         format: 'TEXT',
         contents: { de: 'Allgemeine Bestimmungen' },
@@ -774,7 +768,7 @@ describe('DocumentPreview', () => {
     test('escapes raw HTML in numbers', () => {
       const doc = makeDoc({
         id: 'c1',
-        number: '<script>alert(1)</script>',
+        numbers: { de: '<script>alert(1)</script>' },
         type: 'CONTENT',
         format: 'TEXT',
         contents: { de: 'Paragraph with hostile number.' },
@@ -793,7 +787,7 @@ describe('DocumentPreview', () => {
     test('renders MARKDOWN_MINIMAL bold inside heading', () => {
       const doc = makeDoc({
         id: 'h1',
-        number: null,
+        numbers: {},
         type: 'HEADING',
         format: 'MARKDOWN_MINIMAL',
         contents: { de: '**Important** topic' },
@@ -810,7 +804,7 @@ describe('DocumentPreview', () => {
     test('renders MARKDOWN_MINIMAL sup inside heading', () => {
       const doc = makeDoc({
         id: 'h1',
-        number: null,
+        numbers: {},
         type: 'HEADING',
         format: 'MARKDOWN_MINIMAL',
         contents: { de: 'Note^*^' },
@@ -827,7 +821,7 @@ describe('DocumentPreview', () => {
     test('does not show raw asterisks for MARKDOWN_MINIMAL heading', () => {
       const doc = makeDoc({
         id: 'h1',
-        number: null,
+        numbers: {},
         type: 'HEADING',
         format: 'MARKDOWN_MINIMAL',
         contents: { de: '**Important**' },
@@ -842,7 +836,7 @@ describe('DocumentPreview', () => {
     test('renders MARKDOWN content with bold mark', () => {
       const doc = makeDoc({
         id: 'c1',
-        number: null,
+        numbers: {},
         type: 'CONTENT',
         format: 'MARKDOWN',
         contents: { de: '**bold body** rest' },
@@ -859,7 +853,7 @@ describe('DocumentPreview', () => {
     test('renders MARKDOWN content with paragraph breaks', () => {
       const doc = makeDoc({
         id: 'c1',
-        number: null,
+        numbers: {},
         type: 'CONTENT',
         format: 'MARKDOWN',
         contents: { de: 'first para\n\nsecond para' },
@@ -874,7 +868,7 @@ describe('DocumentPreview', () => {
     test('renders MARKDOWN content with bulleted list', () => {
       const doc = makeDoc({
         id: 'c1',
-        number: null,
+        numbers: {},
         type: 'CONTENT',
         format: 'MARKDOWN',
         contents: { de: '- alpha\n- beta\n- gamma' },
@@ -894,7 +888,7 @@ describe('DocumentPreview', () => {
     test('renders NEWLINES content with <br>', () => {
       const doc = makeDoc({
         id: 'c1',
-        number: null,
+        numbers: {},
         type: 'CONTENT',
         format: 'NEWLINES',
         contents: { de: 'line one\nline two' },
@@ -908,17 +902,16 @@ describe('DocumentPreview', () => {
     test('renders MARKDOWN inline mark inside list_item first content', () => {
       const doc = makeDoc({
         id: 'l1',
-        number: null,
         type: 'LIST',
         children: [
           {
             id: 'li1',
-            number: 'a)',
+            numbers: { de: 'a)' },
             type: 'LIST_ITEM',
             children: [
               {
                 id: 'c1',
-                number: null,
+                numbers: {},
                 type: 'CONTENT',
                 format: 'MARKDOWN',
                 contents: { de: '**bold** item body' },
@@ -939,21 +932,21 @@ describe('DocumentPreview', () => {
     test('renders MARKDOWN inline mark inside footnote', () => {
       const doc = makeDoc({
         id: 'h1',
-        number: null,
+        numbers: {},
         type: 'HEADING',
         format: 'TEXT',
         contents: { de: 'Title' },
         children: [
           {
             id: 'c1',
-            number: null,
+            numbers: {},
             type: 'CONTENT',
             format: 'TEXT',
             contents: { de: 'Body' },
             children: [
               {
                 id: 'fn1',
-                number: '1',
+                numbers: { de: '1' },
                 type: 'FOOTNOTE',
                 format: 'MARKDOWN',
                 contents: { de: '**bold note** body' },
@@ -974,7 +967,7 @@ describe('DocumentPreview', () => {
     test('escapes raw HTML in TEXT content', () => {
       const doc = makeDoc({
         id: 'c1',
-        number: null,
+        numbers: {},
         type: 'CONTENT',
         format: 'TEXT',
         contents: { de: '<script>alert(1)</script>' },
@@ -989,7 +982,7 @@ describe('DocumentPreview', () => {
     test('strips XSS payloads in MARKDOWN content', () => {
       const doc = makeDoc({
         id: 'c1',
-        number: null,
+        numbers: {},
         type: 'CONTENT',
         format: 'MARKDOWN',
         contents: { de: '<img src=x onerror=alert(1)>' },
@@ -1009,7 +1002,7 @@ describe('DocumentPreview', () => {
     test('rejects javascript: links in MARKDOWN content', () => {
       const doc = makeDoc({
         id: 'c1',
-        number: null,
+        numbers: {},
         type: 'CONTENT',
         format: 'MARKDOWN',
         contents: { de: '[click](javascript:alert(1))' },

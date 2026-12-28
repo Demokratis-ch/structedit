@@ -24,14 +24,14 @@ const createTestDocument = (): DocumentRootNode => ({
   children: [
     {
       id: 'h1',
-      number: '1',
+      numbers: { de: '1' },
       type: 'HEADING',
       format: 'TEXT',
       contents: { de: 'First Heading' },
       children: [
         {
           id: 'p1',
-          number: null,
+          numbers: {},
           type: 'CONTENT',
           format: 'TEXT',
           contents: { de: 'First paragraph' },
@@ -39,14 +39,14 @@ const createTestDocument = (): DocumentRootNode => ({
         },
         {
           id: 'h2',
-          number: '1.1',
+          numbers: { de: '1.1' },
           type: 'HEADING',
           format: 'TEXT',
           contents: { de: 'Nested Heading' },
           children: [
             {
               id: 'p2',
-              number: null,
+              numbers: {},
               type: 'CONTENT',
               format: 'TEXT',
               contents: { de: 'Nested paragraph' },
@@ -58,7 +58,7 @@ const createTestDocument = (): DocumentRootNode => ({
     },
     {
       id: 'h1b',
-      number: '2',
+      numbers: { de: '2' },
       type: 'HEADING',
       format: 'TEXT',
       contents: { de: 'Second Heading' },
@@ -76,7 +76,7 @@ const inSection = (children: BlockDocumentNode[]): DocumentRootNode => ({
   children: [
     {
       id: 'section',
-      number: null,
+      numbers: {},
       type: 'HEADING',
       format: 'TEXT',
       contents: { de: 'Section' },
@@ -93,12 +93,12 @@ const createListItem = (
   content: string
 ): ListItemDocumentNode => ({
   id,
-  number,
+  numbers: number ? { de: number } : {},
   type: 'LIST_ITEM',
   children: [
     {
       id: `${id}-content`,
-      number: null,
+      numbers: {},
       type: 'CONTENT',
       format: 'TEXT',
       contents: { de: content },
@@ -113,14 +113,13 @@ const createDocumentWithList = (): DocumentRootNode => ({
   children: [
     {
       id: 'h1',
-      number: '1',
+      numbers: { de: '1' },
       type: 'HEADING',
       format: 'TEXT',
       contents: { de: 'Title' },
       children: [
         {
           id: 'list1',
-          number: null,
           type: 'LIST',
           children: [
             createListItem('li1', '1.', 'First item'),
@@ -156,6 +155,40 @@ describe('useTreeOperations', () => {
       })
     );
   };
+
+  describe('updateNodeNumber', () => {
+    const numbered = () =>
+      inSection([
+        {
+          id: 'p',
+          numbers: { de: 'a.', fr: 'a)' },
+          type: 'CONTENT',
+          format: 'TEXT',
+          contents: { de: 'eins', fr: 'un' },
+          children: [],
+        },
+      ]);
+    const numbersAfter = () =>
+      (getNodeAtPath(mockCommit.mock.calls[0][0], [0, 0]) as ContentDocumentNode).numbers;
+
+    test('changes the edited language and keeps the others', () => {
+      const { result } = renderTreeOperations(numbered());
+      act(() => result.current.updateNodeNumber('p', 'b.'));
+      expect(numbersAfter()).toEqual({ de: 'b.', fr: 'a)' });
+    });
+
+    test('removes the number of the edited language only', () => {
+      const { result } = renderTreeOperations(numbered());
+      act(() => result.current.updateNodeNumber('p', null));
+      expect(numbersAfter()).toEqual({ fr: 'a)' });
+    });
+
+    test('commits nothing when the number stays the same', () => {
+      const { result } = renderTreeOperations(numbered());
+      act(() => result.current.updateNodeNumber('p', 'a.'));
+      expect(mockCommit).not.toHaveBeenCalled();
+    });
+  });
 
   describe('addNodeAfter', () => {
     test('inserts sibling after specified node', () => {
@@ -362,7 +395,7 @@ describe('useTreeOperations', () => {
         children: [
           {
             id: 'p1',
-            number: null,
+            numbers: {},
             type: 'CONTENT',
             format: 'TEXT',
             contents: { de: 'German', en: 'English' },
@@ -393,7 +426,7 @@ describe('useTreeOperations', () => {
         children: [
           {
             id: 'h1',
-            number: null,
+            numbers: {},
             type: 'HEADING',
             format: 'TEXT',
             contents: { de: 'Heading' },
@@ -401,7 +434,7 @@ describe('useTreeOperations', () => {
           },
           {
             id: 'p1',
-            number: null,
+            numbers: {},
             type: 'CONTENT',
             format: 'TEXT',
             contents: { de: 'Paragraph' },
@@ -444,7 +477,7 @@ describe('useTreeOperations', () => {
         children: [
           {
             id: 'h1',
-            number: null,
+            numbers: {},
             type: 'HEADING',
             format: 'TEXT',
             contents: { de: 'First' },
@@ -452,7 +485,7 @@ describe('useTreeOperations', () => {
           },
           {
             id: 'h2',
-            number: null,
+            numbers: {},
             type: 'HEADING',
             format: 'TEXT',
             contents: { de: 'Second' },
@@ -534,17 +567,16 @@ describe('useTreeOperations', () => {
         children: [
           {
             id: 'list1',
-            number: null,
             type: 'LIST',
             children: [
               {
                 id: 'li1',
-                number: '1.',
+                numbers: { de: '1.' },
                 type: 'LIST_ITEM',
                 children: [
                   {
                     id: 'li1-content',
-                    number: null,
+                    numbers: {},
                     type: 'CONTENT',
                     format: 'TEXT',
                     contents: { de: 'First' },
@@ -552,7 +584,6 @@ describe('useTreeOperations', () => {
                   },
                   {
                     id: 'oldNested',
-                    number: null,
                     type: 'LIST',
                     children: [createListItem('liA', 'a.', 'Existing nested')],
                   },
@@ -612,7 +643,6 @@ describe('useTreeOperations', () => {
         children: [
           {
             id: 'list1',
-            number: null,
             type: 'LIST',
             children: [createListItem('li1', '1.', 'Only item')],
           },
@@ -637,18 +667,17 @@ describe('useTreeOperations', () => {
         children: [
           {
             id: 'list1',
-            number: null,
             type: 'LIST',
             children: [
               createListItem('li1', '1.', 'First'),
               {
                 id: 'li2',
-                number: '2.',
+                numbers: { de: '2.' },
                 type: 'LIST_ITEM',
                 children: [
                   {
                     id: 'li2-content',
-                    number: null,
+                    numbers: {},
                     type: 'CONTENT',
                     format: 'TEXT',
                     contents: { de: 'Second' },
@@ -656,7 +685,6 @@ describe('useTreeOperations', () => {
                   },
                   {
                     id: 'li2-nested',
-                    number: null,
                     type: 'LIST',
                     children: [createListItem('liA', 'a.', 'Nested child of li2')],
                   },
@@ -695,7 +723,7 @@ describe('useTreeOperations', () => {
         children: [
           {
             id: 'h1',
-            number: null,
+            numbers: {},
             type: 'HEADING',
             format: 'TEXT',
             contents: { de: 'Heading' },
@@ -703,7 +731,7 @@ describe('useTreeOperations', () => {
           },
           {
             id: 'p1',
-            number: null,
+            numbers: {},
             type: 'CONTENT',
             format: 'TEXT',
             contents: { de: 'First' },
@@ -711,7 +739,7 @@ describe('useTreeOperations', () => {
           },
           {
             id: 'p2',
-            number: null,
+            numbers: {},
             type: 'CONTENT',
             format: 'TEXT',
             contents: { de: 'Second' },
@@ -746,7 +774,7 @@ describe('useTreeOperations', () => {
         children: [
           {
             id: 'p1',
-            number: null,
+            numbers: {},
             type: 'CONTENT',
             format: 'TEXT',
             contents: { de: 'First' },
@@ -754,7 +782,7 @@ describe('useTreeOperations', () => {
           },
           {
             id: 'h1',
-            number: null,
+            numbers: {},
             type: 'HEADING',
             format: 'TEXT',
             contents: { de: 'Heading' },
@@ -782,7 +810,7 @@ describe('useTreeOperations', () => {
         children: [
           {
             id: 'A',
-            number: null,
+            numbers: {},
             type: 'HEADING',
             format: 'TEXT',
             contents: { de: 'HeadingA' },
@@ -790,14 +818,14 @@ describe('useTreeOperations', () => {
           },
           {
             id: 'B',
-            number: null,
+            numbers: {},
             type: 'HEADING',
             format: 'TEXT',
             contents: { de: 'HeadingB' },
             children: [
               {
                 id: 'C',
-                number: null,
+                numbers: {},
                 type: 'HEADING',
                 format: 'TEXT',
                 contents: { de: 'HeadingC' },
@@ -805,7 +833,7 @@ describe('useTreeOperations', () => {
               },
               {
                 id: 'D',
-                number: null,
+                numbers: {},
                 type: 'HEADING',
                 format: 'TEXT',
                 contents: { de: 'HeadingD' },
@@ -841,7 +869,7 @@ describe('useTreeOperations', () => {
       // each carrying its descendants along without re-nesting them.
       const heading = (id: string, children: HeadingDocumentNode[] = []): HeadingDocumentNode => ({
         id,
-        number: null,
+        numbers: {},
         type: 'HEADING',
         format: 'TEXT',
         contents: { de: id },
@@ -942,7 +970,6 @@ describe('useTreeOperations', () => {
         children: [
           {
             id: 'list1',
-            number: null,
             type: 'LIST',
             children: [
               createListItem('li1', '1.', 'First'),
@@ -951,7 +978,6 @@ describe('useTreeOperations', () => {
               // now-tightened child types to exercise the outdent repair path.
               {
                 id: 'nested-list',
-                number: null,
                 type: 'LIST',
                 children: [createListItem('li2', 'a.', 'Nested item')],
               } as unknown as ListItemDocumentNode,
@@ -980,7 +1006,6 @@ describe('useTreeOperations', () => {
         children: [
           {
             id: 'list1',
-            number: null,
             type: 'LIST',
             children: [
               createListItem('li1', '1.', 'Item 1'),
@@ -1006,14 +1031,13 @@ describe('useTreeOperations', () => {
         children: [
           {
             id: 'h1',
-            number: '1',
+            numbers: { de: '1' },
             type: 'HEADING',
             format: 'TEXT',
             contents: { de: 'Title' },
             children: [
               {
                 id: 'list1',
-                number: null,
                 type: 'LIST',
                 children: [createListItem('li1', '1.', 'Item 1')],
               },
@@ -1040,17 +1064,16 @@ describe('useTreeOperations', () => {
         children: [
           {
             id: 'list1',
-            number: null,
             type: 'LIST',
             children: [
               {
                 id: 'li1',
-                number: '1.',
+                numbers: { de: '1.' },
                 type: 'LIST_ITEM',
                 children: [
                   {
                     id: 'li1-content',
-                    number: null,
+                    numbers: {},
                     type: 'CONTENT',
                     format: 'TEXT',
                     contents: { de: 'First' },
@@ -1058,7 +1081,6 @@ describe('useTreeOperations', () => {
                   },
                   {
                     id: 'nested',
-                    number: null,
                     type: 'LIST',
                     children: [createListItem('li2', 'a.', 'Nested item')],
                   },
@@ -1096,17 +1118,15 @@ describe('useTreeOperations', () => {
         children: [
           {
             id: 'list1',
-            number: null,
             type: 'LIST',
             children: [
               {
                 id: 'li1',
-                number: '1.',
+                numbers: { de: '1.' },
                 type: 'LIST_ITEM',
                 children: [
                   {
                     id: 'nested',
-                    number: null,
                     type: 'LIST',
                     children: [createListItem('li2', 'a.', 'A'), createListItem('li3', 'b.', 'B')],
                   },
@@ -1142,27 +1162,24 @@ describe('useTreeOperations', () => {
         children: [
           {
             id: 'list1',
-            number: null,
             type: 'LIST',
             children: [
               {
                 id: 'li1',
-                number: '1.',
+                numbers: { de: '1.' },
                 type: 'LIST_ITEM',
                 children: [
                   {
                     id: 'nested1',
-                    number: null,
                     type: 'LIST',
                     children: [
                       {
                         id: 'li2',
-                        number: 'a.',
+                        numbers: { de: 'a.' },
                         type: 'LIST_ITEM',
                         children: [
                           {
                             id: 'nested2',
-                            number: null,
                             type: 'LIST',
                             children: [createListItem('li3', 'i.', 'Deepest')],
                           },
@@ -1203,17 +1220,15 @@ describe('useTreeOperations', () => {
         children: [
           {
             id: 'list1',
-            number: null,
             type: 'LIST',
             children: [
               {
                 id: 'li1',
-                number: '1.',
+                numbers: { de: '1.' },
                 type: 'LIST_ITEM',
                 children: [
                   {
                     id: 'nested',
-                    number: null,
                     type: 'LIST',
                     children: [createListItem('li2', 'a.', 'A'), createListItem('li3', 'b.', 'B')],
                   },
@@ -1270,21 +1285,21 @@ describe('useTreeOperations', () => {
         children: [
           {
             id: 'A',
-            number: null,
+            numbers: {},
             type: 'HEADING',
             format: 'TEXT',
             contents: { de: 'HeadingA' },
             children: [
               {
                 id: 'B',
-                number: null,
+                numbers: {},
                 type: 'HEADING',
                 format: 'TEXT',
                 contents: { de: 'HeadingB' },
                 children: [
                   {
                     id: 'C',
-                    number: null,
+                    numbers: {},
                     type: 'HEADING',
                     format: 'TEXT',
                     contents: { de: 'HeadingC' },
@@ -1292,7 +1307,7 @@ describe('useTreeOperations', () => {
                   },
                   {
                     id: 'D',
-                    number: null,
+                    numbers: {},
                     type: 'HEADING',
                     format: 'TEXT',
                     contents: { de: 'HeadingD' },
@@ -1335,17 +1350,16 @@ describe('useTreeOperations', () => {
         children: [
           {
             id: 'list1',
-            number: null,
             type: 'LIST',
             children: [
               {
                 id: 'outerLi',
-                number: '1.',
+                numbers: { de: '1.' },
                 type: 'LIST_ITEM',
                 children: [
                   {
                     id: 'outerLi-content',
-                    number: null,
+                    numbers: {},
                     type: 'CONTENT',
                     format: 'TEXT',
                     contents: { de: 'Outer' },
@@ -1353,17 +1367,16 @@ describe('useTreeOperations', () => {
                   } as ContentDocumentNode,
                   {
                     id: 'nested',
-                    number: null,
                     type: 'LIST',
                     children: [
                       {
                         id: 'li1',
-                        number: 'a.',
+                        numbers: { de: 'a.' },
                         type: 'LIST_ITEM',
                         children: [
                           {
                             id: 'li1-content',
-                            number: null,
+                            numbers: {},
                             type: 'CONTENT',
                             format: 'TEXT',
                             contents: { de: 'Inner' },
@@ -1371,7 +1384,6 @@ describe('useTreeOperations', () => {
                           } as ContentDocumentNode,
                           {
                             id: 'nested2',
-                            number: null,
                             type: 'LIST',
                             children: [createListItem('liA', 'i.', 'Deepest')],
                           },
@@ -1411,7 +1423,7 @@ describe('useTreeOperations', () => {
     // Helper: a content child node literal.
     const content = (id: string, text: string): ContentDocumentNode => ({
       id,
-      number: null,
+      numbers: {},
       type: 'CONTENT',
       format: 'TEXT',
       contents: { de: text },
@@ -1420,7 +1432,6 @@ describe('useTreeOperations', () => {
     // Helper: a block that is not the list item's own paragraph.
     const table = (id: string, text: string): TableDocumentNode => ({
       id,
-      number: null,
       type: 'TABLE',
       format: 'MARKDOWN',
       contents: { de: text },
@@ -1434,13 +1445,12 @@ describe('useTreeOperations', () => {
         children: [
           {
             id: 'list1',
-            number: null,
             type: 'LIST',
             children: [
               createListItem('li1', '1.', 'a'),
               {
                 id: 'li2',
-                number: '2.',
+                numbers: { de: '2.' },
                 type: 'LIST_ITEM',
                 children: [content('li2-content', 'b'), table('H', 'Stuck')],
               },
@@ -1461,7 +1471,7 @@ describe('useTreeOperations', () => {
       expect(list.children.map((c) => c.id)).toEqual(['li1', 'li2']);
       const li2 = list.children[1] as ListItemDocumentNode;
       // The surviving list_item keeps its id and number.
-      expect((li2 as NumberedDocumentNode).number).toBe('2.');
+      expect((li2 as NumberedDocumentNode).numbers.de).toBe('2.');
       expect(li2.children.map((c) => c.id)).toEqual(['li2-content']);
       expect(isValidDocument(newDoc)).toBe(true);
     });
@@ -1473,12 +1483,11 @@ describe('useTreeOperations', () => {
         children: [
           {
             id: 'list1',
-            number: null,
             type: 'LIST',
             children: [
               {
                 id: 'li1',
-                number: '1.',
+                numbers: { de: '1.' },
                 type: 'LIST_ITEM',
                 children: [content('li1-content', 'a'), table('H', 'Stuck')],
               },
@@ -1514,13 +1523,12 @@ describe('useTreeOperations', () => {
         children: [
           {
             id: 'list1',
-            number: null,
             type: 'LIST',
             children: [
               createListItem('li1', '1.', 'a'),
               {
                 id: 'liH',
-                number: null,
+                numbers: {},
                 type: 'LIST_ITEM',
                 children: [table('H', 'Stuck')],
               },
@@ -1553,12 +1561,11 @@ describe('useTreeOperations', () => {
         children: [
           {
             id: 'list1',
-            number: null,
             type: 'LIST',
             children: [
               {
                 id: 'li1',
-                number: '1.',
+                numbers: { de: '1.' },
                 type: 'LIST_ITEM',
                 children: [content('c-a', 'a'), table('H', 'Stuck'), content('c-c', 'c')],
               },
@@ -1578,14 +1585,14 @@ describe('useTreeOperations', () => {
       const beforeItem = (newDoc.children[0] as ListDocumentNode)
         .children[0] as ListItemDocumentNode;
       expect(beforeItem.id).toBe('li1');
-      expect((beforeItem as NumberedDocumentNode).number).toBe('1.');
+      expect((beforeItem as NumberedDocumentNode).numbers.de).toBe('1.');
       expect(beforeItem.children.map((c) => c.id)).toEqual(['c-a']);
 
       const afterItem = (newDoc.children[2] as ListDocumentNode)
         .children[0] as ListItemDocumentNode;
       // Tail fragment gets a fresh id and no number to avoid a duplicate label.
       expect(afterItem.id).not.toBe('li1');
-      expect((afterItem as NumberedDocumentNode).number).toBeNull();
+      expect((afterItem as NumberedDocumentNode).numbers.de).toBeUndefined();
       expect(afterItem.children.map((c) => c.id)).toEqual(['c-c']);
 
       // No duplicate ids despite the split.
@@ -1599,12 +1606,11 @@ describe('useTreeOperations', () => {
         children: [
           {
             id: 'list1',
-            number: null,
             type: 'LIST',
             children: [
               {
                 id: 'liH',
-                number: null,
+                numbers: {},
                 type: 'LIST_ITEM',
                 children: [table('H', 'Stuck')],
               },
@@ -1626,7 +1632,7 @@ describe('useTreeOperations', () => {
       expect(after.id).toBe('list1');
       expect(after.children.map((c) => c.id)).toEqual(['li2']);
       // The surviving list_item keeps its original number.
-      expect((after.children[0] as NumberedDocumentNode).number).toBe('2.');
+      expect((after.children[0] as NumberedDocumentNode).numbers.de).toBe('2.');
       expect(isValidDocument(newDoc)).toBe(true);
     });
 
@@ -1637,12 +1643,11 @@ describe('useTreeOperations', () => {
         children: [
           {
             id: 'list1',
-            number: null,
             type: 'LIST',
             children: [
               {
                 id: 'liH',
-                number: null,
+                numbers: {},
                 type: 'LIST_ITEM',
                 children: [table('H', 'Stuck')],
               },
@@ -1668,7 +1673,7 @@ describe('useTreeOperations', () => {
         children: [
           {
             id: 'T',
-            number: '1',
+            numbers: { de: '1' },
             type: 'HEADING',
             format: 'TEXT',
             contents: { de: 'Title' },
@@ -1676,13 +1681,12 @@ describe('useTreeOperations', () => {
               content('pre', 'pre'),
               {
                 id: 'list1',
-                number: null,
                 type: 'LIST',
                 children: [
                   createListItem('li1', '1.', 'x'),
                   {
                     id: 'liH',
-                    number: null,
+                    numbers: {},
                     type: 'LIST_ITEM',
                     children: [table('H', 'Stuck')],
                   },
@@ -1724,7 +1728,6 @@ describe('useTreeOperations', () => {
         children: [
           {
             id: 'list1',
-            number: null,
             type: 'LIST',
             children: [createListItem('li1', '1.', 'a'), createListItem('li2', '2.', 'b')],
           },
@@ -1752,12 +1755,11 @@ describe('useTreeOperations', () => {
         children: [
           {
             id: 'list1',
-            number: null,
             type: 'LIST',
             children: [
               {
                 id: 'li1',
-                number: '1.',
+                numbers: { de: '1.' },
                 type: 'LIST_ITEM',
                 children: [
                   {
@@ -1765,7 +1767,7 @@ describe('useTreeOperations', () => {
                     children: [
                       {
                         id: 'fn',
-                        number: 'i.',
+                        numbers: { de: 'i.' },
                         type: 'FOOTNOTE',
                         format: 'TEXT',
                         contents: { de: 'note' },
@@ -1794,12 +1796,11 @@ describe('useTreeOperations', () => {
         children: [
           {
             id: 'list1',
-            number: null,
             type: 'LIST',
             children: [
               {
                 id: 'li1',
-                number: '1.',
+                numbers: { de: '1.' },
                 type: 'LIST_ITEM',
                 children: [
                   content('c-a', 'a'),
@@ -1840,25 +1841,24 @@ describe('useTreeOperations', () => {
         children: [
           {
             id: 'list1',
-            number: null,
             type: 'LIST',
             children: [
               {
                 id: 'liH',
-                number: null,
+                numbers: {},
                 type: 'LIST_ITEM',
                 children: [
                   content('first', 'first'),
                   {
                     id: 'H',
-                    number: '2',
+                    numbers: { de: '2' },
                     type: 'CONTENT',
                     format: 'TEXT',
                     contents: { de: 'Stuck' },
                     children: [
                       {
                         id: 'body',
-                        number: '1',
+                        numbers: { de: '1' },
                         type: 'FOOTNOTE',
                         format: 'TEXT',
                         contents: { de: 'note' },
@@ -1881,7 +1881,7 @@ describe('useTreeOperations', () => {
       expect(newDoc.children.map((c) => c.id)).toEqual(['list1', 'H']);
       const h = newDoc.children[1] as ContentDocumentNode;
       // The lifted node keeps its number and its whole subtree.
-      expect(h.number).toBe('2');
+      expect(h.numbers.de).toBe('2');
       expect(h.children.map((c) => c.id)).toEqual(['body']);
       expect(isValidDocument(newDoc)).toBe(true);
     });
@@ -1893,12 +1893,11 @@ describe('useTreeOperations', () => {
         children: [
           {
             id: 'list1',
-            number: null,
             type: 'LIST',
             children: [
               {
                 id: 'li1',
-                number: '1.',
+                numbers: { de: '1.' },
                 type: 'LIST_ITEM',
                 children: [table('H1', 'H1'), content('c-mid', 'mid'), table('H2', 'H2')],
               },
@@ -1931,18 +1930,16 @@ describe('useTreeOperations', () => {
         children: [
           {
             id: 'outer',
-            number: null,
             type: 'LIST',
             children: [
               {
                 id: 'li1',
-                number: '1.',
+                numbers: { de: '1.' },
                 type: 'LIST_ITEM',
                 children: [
                   content('c-x', 'x'),
                   {
                     id: 'inner',
-                    number: null,
                     type: 'LIST',
                     children: [createListItem('lia', 'a.', 'nested')],
                   },
@@ -1979,7 +1976,7 @@ describe('useTreeOperations', () => {
           // cast feeds invalid data past the tightened child types to assert outdent is a no-op.
           {
             id: 'orphan',
-            number: null,
+            numbers: {},
             type: 'LIST_ITEM',
             children: [table('H', 'Stuck')],
           } as unknown as DocumentChildNode,
@@ -2000,7 +1997,7 @@ describe('useTreeOperations', () => {
       const doc = inSection([
         {
           id: 'p1',
-          number: null,
+          numbers: {},
           type: 'CONTENT',
           format: 'TEXT',
           contents: { de: 'Paragraph' },
@@ -2008,7 +2005,7 @@ describe('useTreeOperations', () => {
         } as ContentDocumentNode,
         {
           id: 'fn1',
-          number: 'i.',
+          numbers: { de: 'i.' },
           type: 'FOOTNOTE',
           format: 'TEXT',
           contents: { de: 'Footnote text' },
@@ -2035,14 +2032,14 @@ describe('useTreeOperations', () => {
       const doc = inSection([
         {
           id: 'fn1',
-          number: 'i.',
+          numbers: { de: 'i.' },
           type: 'FOOTNOTE',
           format: 'TEXT',
           contents: { de: 'First footnote' },
         } as FootnoteDocumentNode,
         {
           id: 'fn2',
-          number: 'ii.',
+          numbers: { de: 'ii.' },
           type: 'FOOTNOTE',
           format: 'TEXT',
           contents: { de: 'Second footnote' },
@@ -2063,7 +2060,7 @@ describe('useTreeOperations', () => {
       const doc = inSection([
         {
           id: 'h1',
-          number: '1',
+          numbers: { de: '1' },
           type: 'HEADING',
           format: 'TEXT',
           contents: { de: 'Heading' },
@@ -2071,7 +2068,7 @@ describe('useTreeOperations', () => {
         } as HeadingDocumentNode,
         {
           id: 'fn1',
-          number: 'i.',
+          numbers: { de: 'i.' },
           type: 'FOOTNOTE',
           format: 'TEXT',
           contents: { de: 'Footnote text' },
@@ -2100,14 +2097,14 @@ describe('useTreeOperations', () => {
       const doc = inSection([
         {
           id: 'p1',
-          number: null,
+          numbers: {},
           type: 'CONTENT',
           format: 'TEXT',
           contents: { de: 'Paragraph' },
           children: [
             {
               id: 'fn1',
-              number: 'i.',
+              numbers: { de: 'i.' },
               type: 'FOOTNOTE',
               format: 'TEXT',
               contents: { de: 'Footnote text' },
@@ -2139,21 +2136,21 @@ describe('useTreeOperations', () => {
       const doc = inSection([
         {
           id: 'p1',
-          number: null,
+          numbers: {},
           type: 'CONTENT',
           format: 'TEXT',
           contents: { de: 'Paragraph' },
           children: [
             {
               id: 'fn1',
-              number: 'i.',
+              numbers: { de: 'i.' },
               type: 'FOOTNOTE',
               format: 'TEXT',
               contents: { de: 'First footnote' },
             } as FootnoteDocumentNode,
             {
               id: 'fn2',
-              number: 'ii.',
+              numbers: { de: 'ii.' },
               type: 'FOOTNOTE',
               format: 'TEXT',
               contents: { de: 'Second footnote' },
@@ -2191,7 +2188,7 @@ describe('useTreeOperations', () => {
           children: [
             {
               id: 'p1',
-              number: null,
+              numbers: {},
               type: 'CONTENT',
               format: 'TEXT',
               contents: { de: 'Some text' },
@@ -2222,7 +2219,7 @@ describe('useTreeOperations', () => {
           children: [
             {
               id: 'p1',
-              number: 'Art. 1',
+              numbers: { de: 'Art. 1' },
               type: 'CONTENT',
               format: 'TEXT',
               contents: { de: 'German text', en: 'English text' },
@@ -2241,7 +2238,7 @@ describe('useTreeOperations', () => {
         const converted = newDoc.children[0] as HeadingDocumentNode;
 
         expect(converted.id).toBe('p1');
-        expect(converted.number).toBe('Art. 1');
+        expect(converted.numbers.de).toBe('Art. 1');
         expect(converted.contents.de).toBe('German text');
         expect(converted.contents.en).toBe('English text');
       });
@@ -2253,7 +2250,7 @@ describe('useTreeOperations', () => {
           children: [
             {
               id: 'h1',
-              number: null,
+              numbers: {},
               type: 'HEADING',
               format: 'TEXT',
               contents: { de: 'Already heading' },
@@ -2280,7 +2277,7 @@ describe('useTreeOperations', () => {
           children: [
             {
               id: 'h1',
-              number: '1',
+              numbers: { de: '1' },
               type: 'HEADING',
               format: 'TEXT',
               contents: { de: 'Heading text' },
@@ -2301,7 +2298,7 @@ describe('useTreeOperations', () => {
 
         expect(converted.type).toBe('CONTENT');
         expect(converted.id).toBe('h1');
-        expect(converted.number).toBe('1');
+        expect(converted.numbers.de).toBe('1');
         expect(converted.contents.de).toBe('Heading text');
         expect(converted.children).toEqual([]);
       });
@@ -2313,14 +2310,14 @@ describe('useTreeOperations', () => {
           children: [
             {
               id: 'h1',
-              number: '1',
+              numbers: { de: '1' },
               type: 'HEADING',
               format: 'TEXT',
               contents: { de: 'Heading' },
               children: [
                 {
                   id: 'p1',
-                  number: null,
+                  numbers: {},
                   type: 'CONTENT',
                   format: 'TEXT',
                   contents: { de: 'Child 1' },
@@ -2328,7 +2325,7 @@ describe('useTreeOperations', () => {
                 },
                 {
                   id: 'p2',
-                  number: null,
+                  numbers: {},
                   type: 'CONTENT',
                   format: 'TEXT',
                   contents: { de: 'Child 2' },
@@ -2338,7 +2335,7 @@ describe('useTreeOperations', () => {
             },
             {
               id: 'h2',
-              number: '2',
+              numbers: { de: '2' },
               type: 'HEADING',
               format: 'TEXT',
               contents: { de: 'Second heading' },
@@ -2371,7 +2368,7 @@ describe('useTreeOperations', () => {
           children: [
             {
               id: 'p1',
-              number: null,
+              numbers: {},
               type: 'CONTENT',
               format: 'TEXT',
               contents: { de: 'Already content' },
@@ -2398,7 +2395,7 @@ describe('useTreeOperations', () => {
           children: [
             {
               id: 'p1',
-              number: null,
+              numbers: {},
               type: 'CONTENT',
               format: 'TEXT',
               contents: { de: 'Item text' },
@@ -2438,7 +2435,7 @@ describe('useTreeOperations', () => {
           children: [
             {
               id: 'p1',
-              number: null,
+              numbers: {},
               type: 'CONTENT',
               format: 'TEXT',
               contents: { de: 'Item' },
@@ -2456,7 +2453,7 @@ describe('useTreeOperations', () => {
         const newDoc = mockCommit.mock.calls[0][0] as DocumentRootNode;
         const list = newDoc.children[0] as ListDocumentNode;
         const item = list.children[0] as ListItemDocumentNode;
-        expect((item as NumberedDocumentNode).number).toBe('1.');
+        expect((item as NumberedDocumentNode).numbers.de).toBe('1.');
       });
 
       test('sets correct number for lettered list', () => {
@@ -2466,7 +2463,7 @@ describe('useTreeOperations', () => {
           children: [
             {
               id: 'p1',
-              number: null,
+              numbers: {},
               type: 'CONTENT',
               format: 'TEXT',
               contents: { de: 'Item' },
@@ -2484,7 +2481,7 @@ describe('useTreeOperations', () => {
         const newDoc = mockCommit.mock.calls[0][0] as DocumentRootNode;
         const list = newDoc.children[0] as ListDocumentNode;
         const item = list.children[0] as ListItemDocumentNode;
-        expect((item as NumberedDocumentNode).number).toBe('a.');
+        expect((item as NumberedDocumentNode).numbers.de).toBe('a.');
       });
 
       test('sets null number for unordered list', () => {
@@ -2494,7 +2491,7 @@ describe('useTreeOperations', () => {
           children: [
             {
               id: 'p1',
-              number: null,
+              numbers: {},
               type: 'CONTENT',
               format: 'TEXT',
               contents: { de: 'Item' },
@@ -2512,7 +2509,7 @@ describe('useTreeOperations', () => {
         const newDoc = mockCommit.mock.calls[0][0] as DocumentRootNode;
         const list = newDoc.children[0] as ListDocumentNode;
         const item = list.children[0] as ListItemDocumentNode;
-        expect((item as NumberedDocumentNode).number).toBeNull();
+        expect((item as NumberedDocumentNode).numbers.de).toBeUndefined();
       });
     });
 
@@ -2524,14 +2521,14 @@ describe('useTreeOperations', () => {
           children: [
             {
               id: 'h1',
-              number: '1',
+              numbers: { de: '1' },
               type: 'HEADING',
               format: 'TEXT',
               contents: { de: 'Heading' },
               children: [
                 {
                   id: 'p1',
-                  number: null,
+                  numbers: {},
                   type: 'CONTENT',
                   format: 'TEXT',
                   contents: { de: 'Child content' },
@@ -2576,7 +2573,6 @@ describe('useTreeOperations', () => {
           children: [
             {
               id: 'list1',
-              number: null,
               type: 'LIST',
               children: [createListItem('li1', '1.', 'Only item')],
             },
@@ -2606,7 +2602,6 @@ describe('useTreeOperations', () => {
           children: [
             {
               id: 'list1',
-              number: null,
               type: 'LIST',
               children: [
                 createListItem('li1', '1.', 'First'),
@@ -2648,7 +2643,6 @@ describe('useTreeOperations', () => {
           children: [
             {
               id: 'list1',
-              number: null,
               type: 'LIST',
               children: [createListItem('li1', '1.', 'Only item')],
             },
@@ -2677,7 +2671,6 @@ describe('useTreeOperations', () => {
           children: [
             {
               id: 'list1',
-              number: null,
               type: 'LIST',
               children: [
                 createListItem('li1', '1.', 'First'),
@@ -2718,7 +2711,6 @@ describe('useTreeOperations', () => {
           children: [
             {
               id: 'list1',
-              number: null,
               type: 'LIST',
               children: [
                 createListItem('li1', null, 'A'),
@@ -2739,9 +2731,9 @@ describe('useTreeOperations', () => {
         const list = newDoc.children[0] as ListDocumentNode;
 
         // Only li2 (index 1) should change
-        expect((list.children[0] as NumberedDocumentNode).number).toBeNull();
-        expect((list.children[1] as NumberedDocumentNode).number).toBe('2.');
-        expect((list.children[2] as NumberedDocumentNode).number).toBeNull();
+        expect((list.children[0] as NumberedDocumentNode).numbers.de).toBeUndefined();
+        expect((list.children[1] as NumberedDocumentNode).numbers.de).toBe('2.');
+        expect((list.children[2] as NumberedDocumentNode).numbers.de).toBeUndefined();
       });
 
       test('changes only selected item to lettered', () => {
@@ -2751,7 +2743,6 @@ describe('useTreeOperations', () => {
           children: [
             {
               id: 'list1',
-              number: null,
               type: 'LIST',
               children: [createListItem('li1', '1.', 'A'), createListItem('li2', '2.', 'B')],
             },
@@ -2768,8 +2759,8 @@ describe('useTreeOperations', () => {
         const list = newDoc.children[0] as ListDocumentNode;
 
         // Only li1 (index 0) should change
-        expect((list.children[0] as NumberedDocumentNode).number).toBe('a.');
-        expect((list.children[1] as NumberedDocumentNode).number).toBe('2.');
+        expect((list.children[0] as NumberedDocumentNode).numbers.de).toBe('a.');
+        expect((list.children[1] as NumberedDocumentNode).numbers.de).toBe('2.');
       });
 
       test('changes only selected item to unordered', () => {
@@ -2779,7 +2770,6 @@ describe('useTreeOperations', () => {
           children: [
             {
               id: 'list1',
-              number: null,
               type: 'LIST',
               children: [createListItem('li1', '1.', 'A'), createListItem('li2', '2.', 'B')],
             },
@@ -2796,8 +2786,8 @@ describe('useTreeOperations', () => {
         const list = newDoc.children[0] as ListDocumentNode;
 
         // Only li1 (index 0) should change
-        expect((list.children[0] as NumberedDocumentNode).number).toBeNull();
-        expect((list.children[1] as NumberedDocumentNode).number).toBe('2.');
+        expect((list.children[0] as NumberedDocumentNode).numbers.de).toBeUndefined();
+        expect((list.children[1] as NumberedDocumentNode).numbers.de).toBe('2.');
       });
     });
 
@@ -2809,7 +2799,6 @@ describe('useTreeOperations', () => {
           children: [
             {
               id: 'list1',
-              number: null,
               type: 'LIST',
               children: [
                 createListItem('li1', null, 'A'),
@@ -2829,9 +2818,9 @@ describe('useTreeOperations', () => {
         const newDoc = mockCommit.mock.calls[0][0] as DocumentRootNode;
         const list = newDoc.children[0] as ListDocumentNode;
 
-        expect((list.children[0] as NumberedDocumentNode).number).toBe('1.');
-        expect((list.children[1] as NumberedDocumentNode).number).toBe('2.');
-        expect((list.children[2] as NumberedDocumentNode).number).toBe('3.');
+        expect((list.children[0] as NumberedDocumentNode).numbers.de).toBe('1.');
+        expect((list.children[1] as NumberedDocumentNode).numbers.de).toBe('2.');
+        expect((list.children[2] as NumberedDocumentNode).numbers.de).toBe('3.');
       });
 
       test('list node + unordered: sets all children numbers to null', () => {
@@ -2841,7 +2830,6 @@ describe('useTreeOperations', () => {
           children: [
             {
               id: 'list1',
-              number: null,
               type: 'LIST',
               children: [createListItem('li1', '1.', 'A'), createListItem('li2', '2.', 'B')],
             },
@@ -2857,8 +2845,8 @@ describe('useTreeOperations', () => {
         const newDoc = mockCommit.mock.calls[0][0] as DocumentRootNode;
         const list = newDoc.children[0] as ListDocumentNode;
 
-        expect((list.children[0] as NumberedDocumentNode).number).toBeNull();
-        expect((list.children[1] as NumberedDocumentNode).number).toBeNull();
+        expect((list.children[0] as NumberedDocumentNode).numbers.de).toBeUndefined();
+        expect((list.children[1] as NumberedDocumentNode).numbers.de).toBeUndefined();
       });
 
       test('list node + lettered: changes all children to a., b., c.', () => {
@@ -2868,7 +2856,6 @@ describe('useTreeOperations', () => {
           children: [
             {
               id: 'list1',
-              number: null,
               type: 'LIST',
               children: [
                 createListItem('li1', '1.', 'A'),
@@ -2888,9 +2875,9 @@ describe('useTreeOperations', () => {
         const newDoc = mockCommit.mock.calls[0][0] as DocumentRootNode;
         const list = newDoc.children[0] as ListDocumentNode;
 
-        expect((list.children[0] as NumberedDocumentNode).number).toBe('a.');
-        expect((list.children[1] as NumberedDocumentNode).number).toBe('b.');
-        expect((list.children[2] as NumberedDocumentNode).number).toBe('c.');
+        expect((list.children[0] as NumberedDocumentNode).numbers.de).toBe('a.');
+        expect((list.children[1] as NumberedDocumentNode).numbers.de).toBe('b.');
+        expect((list.children[2] as NumberedDocumentNode).numbers.de).toBe('c.');
       });
 
       test('list node + non-list target: does nothing', () => {
@@ -2900,7 +2887,6 @@ describe('useTreeOperations', () => {
           children: [
             {
               id: 'list1',
-              number: null,
               type: 'LIST',
               children: [createListItem('li1', '1.', 'Item')],
             },
@@ -2938,7 +2924,6 @@ describe('useTreeOperations', () => {
           children: [
             {
               id: 'list1',
-              number: null,
               type: 'LIST',
               children: [createListItem('li1', '1.', 'Item')],
             },
@@ -2963,13 +2948,12 @@ describe('useTreeOperations', () => {
           children: [
             {
               id: 'list1',
-              number: null,
               type: 'LIST',
               children: [createListItem('li1', '1.', 'Item 1')],
             },
             {
               id: 'p1',
-              number: null,
+              numbers: {},
               type: 'CONTENT',
               format: 'TEXT',
               contents: { de: 'Convert me' },
@@ -3004,7 +2988,7 @@ describe('useTreeOperations', () => {
           children: [
             {
               id: 'p1',
-              number: null,
+              numbers: {},
               type: 'CONTENT',
               format: 'TEXT',
               contents: { de: 'Convert me' },
@@ -3012,7 +2996,6 @@ describe('useTreeOperations', () => {
             },
             {
               id: 'list1',
-              number: null,
               type: 'LIST',
               children: [createListItem('li1', '1.', 'Item 1')],
             },
@@ -3045,13 +3028,12 @@ describe('useTreeOperations', () => {
           children: [
             {
               id: 'list1',
-              number: null,
               type: 'LIST',
               children: [createListItem('li1', '1.', 'Item 1')],
             },
             {
               id: 'p1',
-              number: null,
+              numbers: {},
               type: 'CONTENT',
               format: 'TEXT',
               contents: { de: 'Convert me' },
@@ -3059,7 +3041,6 @@ describe('useTreeOperations', () => {
             },
             {
               id: 'list2',
-              number: null,
               type: 'LIST',
               children: [createListItem('li2', '1.', 'Item 2')],
             },
@@ -3093,13 +3074,12 @@ describe('useTreeOperations', () => {
           children: [
             {
               id: 'list1',
-              number: null,
               type: 'LIST',
               children: [createListItem('li1', '1.', 'Item 1')],
             },
             {
               id: 'h1',
-              number: '1',
+              numbers: { de: '1' },
               type: 'HEADING',
               format: 'TEXT',
               contents: { de: 'Separator' },
@@ -3107,7 +3087,7 @@ describe('useTreeOperations', () => {
             },
             {
               id: 'p1',
-              number: null,
+              numbers: {},
               type: 'CONTENT',
               format: 'TEXT',
               contents: { de: 'Convert me' },
@@ -3137,7 +3117,7 @@ describe('useTreeOperations', () => {
         const doc = inSection([
           {
             id: 'p1',
-            number: null,
+            numbers: {},
             type: 'CONTENT',
             format: 'TEXT',
             contents: { de: 'Note text' },
@@ -3166,7 +3146,7 @@ describe('useTreeOperations', () => {
         const doc = inSection([
           {
             id: 'p1',
-            number: 'i.',
+            numbers: { de: 'i.' },
             type: 'CONTENT',
             format: 'TEXT',
             contents: { de: 'German', en: 'English' },
@@ -3184,7 +3164,7 @@ describe('useTreeOperations', () => {
         const converted = sectionOf(newDoc)[0] as FootnoteDocumentNode;
 
         expect(converted.id).toBe('p1');
-        expect(converted.number).toBe('i.');
+        expect(converted.numbers.de).toBe('i.');
         expect(converted.contents.de).toBe('German');
         expect(converted.contents.en).toBe('English');
       });
@@ -3193,21 +3173,21 @@ describe('useTreeOperations', () => {
         const doc = inSection([
           {
             id: 'p1',
-            number: null,
+            numbers: {},
             type: 'CONTENT',
             format: 'TEXT',
             contents: { de: 'Main text' },
             children: [
               {
                 id: 'fn1',
-                number: 'i.',
+                numbers: { de: 'i.' },
                 type: 'FOOTNOTE',
                 format: 'TEXT',
                 contents: { de: 'First footnote' },
               } as FootnoteDocumentNode,
               {
                 id: 'fn2',
-                number: 'ii.',
+                numbers: { de: 'ii.' },
                 type: 'FOOTNOTE',
                 format: 'TEXT',
                 contents: { de: 'Second footnote' },
@@ -3216,7 +3196,7 @@ describe('useTreeOperations', () => {
           } as ContentDocumentNode,
           {
             id: 'p2',
-            number: null,
+            numbers: {},
             type: 'CONTENT',
             format: 'TEXT',
             contents: { de: 'Next paragraph' },
@@ -3245,7 +3225,7 @@ describe('useTreeOperations', () => {
         const doc = inSection([
           {
             id: 'fn1',
-            number: 'i.',
+            numbers: { de: 'i.' },
             type: 'FOOTNOTE',
             format: 'TEXT',
             contents: { de: 'Already a footnote' },
@@ -3267,14 +3247,14 @@ describe('useTreeOperations', () => {
         const doc = inSection([
           {
             id: 'h1',
-            number: '1',
+            numbers: { de: '1' },
             type: 'HEADING',
             format: 'TEXT',
             contents: { de: 'Heading text' },
             children: [
               {
                 id: 'p1',
-                number: null,
+                numbers: {},
                 type: 'CONTENT',
                 format: 'TEXT',
                 contents: { de: 'Child content' },
@@ -3282,7 +3262,7 @@ describe('useTreeOperations', () => {
               } as ContentDocumentNode,
               {
                 id: 'p2',
-                number: null,
+                numbers: {},
                 type: 'CONTENT',
                 format: 'TEXT',
                 contents: { de: 'Another child' },
@@ -3292,7 +3272,7 @@ describe('useTreeOperations', () => {
           } as HeadingDocumentNode,
           {
             id: 'h2',
-            number: '2',
+            numbers: { de: '2' },
             type: 'HEADING',
             format: 'TEXT',
             contents: { de: 'Next heading' },
@@ -3322,7 +3302,7 @@ describe('useTreeOperations', () => {
         const doc = inSection([
           {
             id: 'h1',
-            number: '1',
+            numbers: { de: '1' },
             type: 'HEADING',
             format: 'TEXT',
             contents: { de: 'Heading text' },
@@ -3341,7 +3321,7 @@ describe('useTreeOperations', () => {
 
         expect(converted.type).toBe('FOOTNOTE');
         expect(converted.id).toBe('h1');
-        expect(converted.number).toBe('1');
+        expect(converted.numbers.de).toBe('1');
         expect(converted.contents.de).toBe('Heading text');
         expect('children' in converted).toBe(false);
       });
@@ -3352,7 +3332,7 @@ describe('useTreeOperations', () => {
         const doc = inSection([
           {
             id: 'fn1',
-            number: 'i.',
+            numbers: { de: 'i.' },
             type: 'FOOTNOTE',
             format: 'TEXT',
             contents: { de: 'Footnote text' },
@@ -3371,7 +3351,7 @@ describe('useTreeOperations', () => {
 
         expect(converted.type).toBe('CONTENT');
         expect(converted.id).toBe('fn1');
-        expect(converted.number).toBe('i.');
+        expect(converted.numbers.de).toBe('i.');
         expect(converted.contents.de).toBe('Footnote text');
         expect(converted.children).toEqual([]);
       });
@@ -3380,7 +3360,7 @@ describe('useTreeOperations', () => {
         const doc = inSection([
           {
             id: 'fn1',
-            number: null,
+            numbers: {},
             type: 'FOOTNOTE',
             format: 'TEXT',
             contents: { de: 'German', en: 'English', fr: 'French' },
@@ -3410,7 +3390,6 @@ describe('useTreeOperations', () => {
           children: [
             {
               id: 'list1',
-              number: null,
               type: 'LIST',
               children: [createListItem('li1', '1.', 'Item')],
             },
@@ -3433,7 +3412,6 @@ describe('useTreeOperations', () => {
           children: [
             {
               id: 'list1',
-              number: null,
               type: 'LIST',
               children: [createListItem('li1', '1.', 'Item')],
             },
@@ -3459,7 +3437,6 @@ describe('useTreeOperations', () => {
           children: [
             {
               id: 'list1',
-              number: null,
               type: 'LIST',
               children: [createListItem('li1', 'Art. 5', 'Article body')],
             },
@@ -3476,7 +3453,7 @@ describe('useTreeOperations', () => {
         const converted = newDoc.children[0] as ContentDocumentNode;
 
         expect(converted.type).toBe('CONTENT');
-        expect(converted.number).toBe('Art. 5');
+        expect(converted.numbers.de).toBe('Art. 5');
         expect(converted.contents.de).toBe('Article body');
       });
 
@@ -3487,12 +3464,11 @@ describe('useTreeOperations', () => {
           children: [
             {
               id: 'list1',
-              number: null,
               type: 'LIST',
               children: [
                 {
                   id: 'li1',
-                  number: '1.',
+                  numbers: { de: '1.' },
                   type: 'LIST_ITEM',
                   children: [],
                 },
@@ -3512,7 +3488,7 @@ describe('useTreeOperations', () => {
 
         expect(converted.type).toBe('CONTENT');
         expect(converted.id).toBe('li1');
-        expect(converted.number).toBe('1.');
+        expect(converted.numbers.de).toBe('1.');
         expect(converted.contents).toEqual({});
         expect(converted.format).toBe('TEXT');
       });
@@ -3524,17 +3500,16 @@ describe('useTreeOperations', () => {
           children: [
             {
               id: 'list1',
-              number: null,
               type: 'LIST',
               children: [
                 {
                   id: 'li1',
-                  number: '1.',
+                  numbers: { de: '1.' },
                   type: 'LIST_ITEM',
                   children: [
                     {
                       id: 'li1-content',
-                      number: null,
+                      numbers: {},
                       type: 'CONTENT',
                       format: 'MARKDOWN_MINIMAL',
                       contents: { de: '**bold**' },
@@ -3567,7 +3542,6 @@ describe('useTreeOperations', () => {
           children: [
             {
               id: 'list1',
-              number: null,
               type: 'LIST',
               children: [
                 createListItem('li1', '1.', 'First'),
@@ -3587,12 +3561,12 @@ describe('useTreeOperations', () => {
 
         // Remaining list_item is untouched
         const list = newDoc.children[0] as ListDocumentNode;
-        expect((list.children[0] as NumberedDocumentNode).number).toBe('1.');
+        expect((list.children[0] as NumberedDocumentNode).numbers.de).toBe('1.');
 
         // Extracted content carries its old list_item number
         const converted = newDoc.children[1] as ContentDocumentNode;
         expect(converted.type).toBe('CONTENT');
-        expect(converted.number).toBe('2.');
+        expect(converted.numbers.de).toBe('2.');
       });
     });
 
@@ -3604,7 +3578,6 @@ describe('useTreeOperations', () => {
           children: [
             {
               id: 'list1',
-              number: null,
               type: 'LIST',
               children: [createListItem('li1', 'Art. 7', 'Heading body')],
             },
@@ -3621,7 +3594,7 @@ describe('useTreeOperations', () => {
         const converted = newDoc.children[0] as HeadingDocumentNode;
 
         expect(converted.type).toBe('HEADING');
-        expect(converted.number).toBe('Art. 7');
+        expect(converted.numbers.de).toBe('Art. 7');
       });
     });
 
@@ -3633,7 +3606,6 @@ describe('useTreeOperations', () => {
           children: [
             {
               id: 'list1',
-              number: null,
               type: 'LIST',
               children: [
                 createListItem('li1', '1.', 'A'),
@@ -3659,13 +3631,13 @@ describe('useTreeOperations', () => {
         const c2 = newDoc.children[2] as ContentDocumentNode;
 
         expect(c0.type).toBe('CONTENT');
-        expect(c0.number).toBe('1.');
+        expect(c0.numbers.de).toBe('1.');
         expect(c0.contents.de).toBe('A');
         expect(c1.type).toBe('CONTENT');
-        expect(c1.number).toBe('2.');
+        expect(c1.numbers.de).toBe('2.');
         expect(c1.contents.de).toBe('B');
         expect(c2.type).toBe('CONTENT');
-        expect(c2.number).toBe('3.');
+        expect(c2.numbers.de).toBe('3.');
         expect(c2.contents.de).toBe('C');
       });
 
@@ -3676,7 +3648,6 @@ describe('useTreeOperations', () => {
           children: [
             {
               id: 'list1',
-              number: null,
               type: 'LIST',
               children: [createListItem('li1', null, 'A'), createListItem('li2', null, 'B')],
             },
@@ -3692,8 +3663,8 @@ describe('useTreeOperations', () => {
         const newDoc = mockCommit.mock.calls[0][0] as DocumentRootNode;
 
         expect(newDoc.children.length).toBe(2);
-        expect((newDoc.children[0] as ContentDocumentNode).number).toBeNull();
-        expect((newDoc.children[1] as ContentDocumentNode).number).toBeNull();
+        expect((newDoc.children[0] as ContentDocumentNode).numbers.de).toBeUndefined();
+        expect((newDoc.children[1] as ContentDocumentNode).numbers.de).toBeUndefined();
       });
 
       test('flattens nested list recursively, preserving inner numbers', () => {
@@ -3703,17 +3674,16 @@ describe('useTreeOperations', () => {
           children: [
             {
               id: 'list1',
-              number: null,
               type: 'LIST',
               children: [
                 {
                   id: 'li1',
-                  number: '1.',
+                  numbers: { de: '1.' },
                   type: 'LIST_ITEM',
                   children: [
                     {
                       id: 'li1-content',
-                      number: null,
+                      numbers: {},
                       type: 'CONTENT',
                       format: 'TEXT',
                       contents: { de: 'Outer 1' },
@@ -3721,7 +3691,6 @@ describe('useTreeOperations', () => {
                     } as ContentDocumentNode,
                     {
                       id: 'sublist',
-                      number: null,
                       type: 'LIST',
                       children: [
                         createListItem('lia', 'a.', 'Inner a'),
@@ -3751,13 +3720,13 @@ describe('useTreeOperations', () => {
         const c2 = newDoc.children[2] as ContentDocumentNode;
         const c3 = newDoc.children[3] as ContentDocumentNode;
 
-        expect(c0.number).toBe('1.');
+        expect(c0.numbers.de).toBe('1.');
         expect(c0.contents.de).toBe('Outer 1');
-        expect(c1.number).toBe('a.');
+        expect(c1.numbers.de).toBe('a.');
         expect(c1.contents.de).toBe('Inner a');
-        expect(c2.number).toBe('b.');
+        expect(c2.numbers.de).toBe('b.');
         expect(c2.contents.de).toBe('Inner b');
-        expect(c3.number).toBe('2.');
+        expect(c3.numbers.de).toBe('2.');
         expect(c3.contents.de).toBe('Outer 2');
       });
 
@@ -3768,23 +3737,21 @@ describe('useTreeOperations', () => {
           children: [
             {
               id: 'list1',
-              number: null,
               type: 'LIST',
               children: [
                 {
                   id: 'li1',
-                  number: '1.',
+                  numbers: { de: '1.' },
                   type: 'LIST_ITEM',
                   children: [
                     {
                       id: 'sublist',
-                      number: null,
                       type: 'LIST',
                       children: [createListItem('lia', 'a.', 'Inner a')],
                     },
                     {
                       id: 'li1-content',
-                      number: null,
+                      numbers: {},
                       type: 'CONTENT',
                       format: 'TEXT',
                       contents: { de: 'Outer text' },
@@ -3811,9 +3778,9 @@ describe('useTreeOperations', () => {
         // then the outer text content carrying li1's number.
         const c0 = newDoc.children[0] as ContentDocumentNode;
         const c1 = newDoc.children[1] as ContentDocumentNode;
-        expect(c0.number).toBe('a.');
+        expect(c0.numbers.de).toBe('a.');
         expect(c0.contents.de).toBe('Inner a');
-        expect(c1.number).toBe('1.');
+        expect(c1.numbers.de).toBe('1.');
         expect(c1.contents.de).toBe('Outer text');
       });
 
@@ -3824,17 +3791,16 @@ describe('useTreeOperations', () => {
           children: [
             {
               id: 'list1',
-              number: null,
               type: 'LIST',
               children: [
                 {
                   id: 'li1',
-                  number: '1.',
+                  numbers: { de: '1.' },
                   type: 'LIST_ITEM',
                   children: [
                     {
                       id: 'li1-content',
-                      number: null,
+                      numbers: {},
                       type: 'CONTENT',
                       format: 'MARKDOWN_MINIMAL',
                       contents: { de: '**bold**' },
@@ -3867,17 +3833,16 @@ describe('useTreeOperations', () => {
           children: [
             {
               id: 'list1',
-              number: null,
               type: 'LIST',
               children: [
                 {
                   id: 'li1',
-                  number: '1.',
+                  numbers: { de: '1.' },
                   type: 'LIST_ITEM',
                   children: [
                     {
                       id: 'p1',
-                      number: null,
+                      numbers: {},
                       type: 'CONTENT',
                       format: 'TEXT',
                       contents: { de: 'First paragraph' },
@@ -3885,7 +3850,7 @@ describe('useTreeOperations', () => {
                     } as ContentDocumentNode,
                     {
                       id: 'p2',
-                      number: null,
+                      numbers: {},
                       type: 'CONTENT',
                       format: 'TEXT',
                       contents: { de: 'Second paragraph' },
@@ -3911,13 +3876,13 @@ describe('useTreeOperations', () => {
         // First content carries li1's id and number
         const c0 = newDoc.children[0] as ContentDocumentNode;
         expect(c0.id).toBe('li1');
-        expect(c0.number).toBe('1.');
+        expect(c0.numbers.de).toBe('1.');
         expect(c0.contents.de).toBe('First paragraph');
 
         // Subsequent content is lifted as-is, keeping its own id and number
         const c1 = newDoc.children[1] as ContentDocumentNode;
         expect(c1.id).toBe('p2');
-        expect(c1.number).toBeNull();
+        expect(c1.numbers.de).toBeUndefined();
         expect(c1.contents.de).toBe('Second paragraph');
       });
 
@@ -3928,12 +3893,11 @@ describe('useTreeOperations', () => {
           children: [
             {
               id: 'list1',
-              number: null,
               type: 'LIST',
               children: [
                 {
                   id: 'li1',
-                  number: '1.',
+                  numbers: { de: '1.' },
                   type: 'LIST_ITEM',
                   children: [],
                 },
@@ -3954,7 +3918,7 @@ describe('useTreeOperations', () => {
         const placeholder = newDoc.children[0] as ContentDocumentNode;
         expect(placeholder.type).toBe('CONTENT');
         expect(placeholder.id).toBe('li1');
-        expect(placeholder.number).toBe('1.');
+        expect(placeholder.numbers.de).toBe('1.');
         expect(placeholder.contents).toEqual({});
         expect(placeholder.format).toBe('TEXT');
       });
@@ -3966,24 +3930,23 @@ describe('useTreeOperations', () => {
           children: [
             {
               id: 'list1',
-              number: null,
               type: 'LIST',
               children: [
                 {
                   id: 'li1',
-                  number: '1.',
+                  numbers: { de: '1.' },
                   type: 'LIST_ITEM',
                   children: [
                     {
                       id: 'li1-content',
-                      number: null,
+                      numbers: {},
                       type: 'CONTENT',
                       format: 'TEXT',
                       contents: { de: 'Item with note' },
                       children: [
                         {
                           id: 'fn1',
-                          number: 'i.',
+                          numbers: { de: 'i.' },
                           type: 'FOOTNOTE',
                           format: 'TEXT',
                           contents: { de: 'Note text' },
@@ -4018,7 +3981,6 @@ describe('useTreeOperations', () => {
           children: [
             {
               id: 'list1',
-              number: null,
               type: 'LIST',
               children: [createListItem('li1', '1.', 'Item')],
             },
@@ -4043,7 +4005,7 @@ describe('useTreeOperations', () => {
           children: [
             {
               id: 'p1',
-              number: 'Art. 5',
+              numbers: { de: 'Art. 5' },
               type: 'CONTENT',
               format: 'TEXT',
               contents: { de: 'Body' },
@@ -4062,7 +4024,7 @@ describe('useTreeOperations', () => {
         const list = newDoc.children[0] as ListDocumentNode;
         const item = list.children[0] as ListItemDocumentNode;
 
-        expect((item as NumberedDocumentNode).number).toBe('Art. 5');
+        expect((item as NumberedDocumentNode).numbers.de).toBe('Art. 5');
       });
 
       test('numbered overwrites the content number with the generated sequence', () => {
@@ -4072,7 +4034,7 @@ describe('useTreeOperations', () => {
           children: [
             {
               id: 'p1',
-              number: 'Art. 5',
+              numbers: { de: 'Art. 5' },
               type: 'CONTENT',
               format: 'TEXT',
               contents: { de: 'Body' },
@@ -4091,7 +4053,7 @@ describe('useTreeOperations', () => {
         const list = newDoc.children[0] as ListDocumentNode;
         const item = list.children[0] as ListItemDocumentNode;
 
-        expect((item as NumberedDocumentNode).number).toBe('1.');
+        expect((item as NumberedDocumentNode).numbers.de).toBe('1.');
       });
 
       test('lettered overwrites the content number with the generated sequence', () => {
@@ -4101,7 +4063,7 @@ describe('useTreeOperations', () => {
           children: [
             {
               id: 'p1',
-              number: 'Art. 5',
+              numbers: { de: 'Art. 5' },
               type: 'CONTENT',
               format: 'TEXT',
               contents: { de: 'Body' },
@@ -4120,7 +4082,7 @@ describe('useTreeOperations', () => {
         const list = newDoc.children[0] as ListDocumentNode;
         const item = list.children[0] as ListItemDocumentNode;
 
-        expect((item as NumberedDocumentNode).number).toBe('a.');
+        expect((item as NumberedDocumentNode).numbers.de).toBe('a.');
       });
 
       test('unordered with null content number stays null', () => {
@@ -4130,7 +4092,7 @@ describe('useTreeOperations', () => {
           children: [
             {
               id: 'p1',
-              number: null,
+              numbers: {},
               type: 'CONTENT',
               format: 'TEXT',
               contents: { de: 'Body' },
@@ -4149,7 +4111,7 @@ describe('useTreeOperations', () => {
         const list = newDoc.children[0] as ListDocumentNode;
         const item = list.children[0] as ListItemDocumentNode;
 
-        expect((item as NumberedDocumentNode).number).toBeNull();
+        expect((item as NumberedDocumentNode).numbers.de).toBeUndefined();
       });
     });
 
@@ -4161,7 +4123,7 @@ describe('useTreeOperations', () => {
           children: [
             {
               id: 'p1',
-              number: 'Art. 5',
+              numbers: { de: 'Art. 5' },
               type: 'CONTENT',
               format: 'TEXT',
               contents: { de: 'Body' },
@@ -4178,7 +4140,7 @@ describe('useTreeOperations', () => {
         const afterToList = mockCommit.mock.calls[0][0] as DocumentRootNode;
         const list = afterToList.children[0] as ListDocumentNode;
         const listItem = list.children[0] as ListItemDocumentNode;
-        expect((listItem as NumberedDocumentNode).number).toBe('Art. 5');
+        expect((listItem as NumberedDocumentNode).numbers.de).toBe('Art. 5');
 
         // Step 2: list_item -> content (rebuild hook over the new doc)
         mockCommit.mockClear();
@@ -4190,7 +4152,7 @@ describe('useTreeOperations', () => {
         const finalContent = afterRoundtrip.children[0] as ContentDocumentNode;
 
         expect(finalContent.type).toBe('CONTENT');
-        expect(finalContent.number).toBe('Art. 5');
+        expect(finalContent.numbers.de).toBe('Art. 5');
       });
     });
   });
@@ -4203,7 +4165,7 @@ describe('useTreeOperations', () => {
         children: [
           {
             id: 'p1',
-            number: null,
+            numbers: {},
             type: 'CONTENT',
             format: 'TEXT',
             contents: { de: 'First' },
@@ -4211,7 +4173,7 @@ describe('useTreeOperations', () => {
           } as ContentDocumentNode,
           {
             id: 'p2',
-            number: null,
+            numbers: {},
             type: 'CONTENT',
             format: 'TEXT',
             contents: { de: 'Second' },
@@ -4219,7 +4181,7 @@ describe('useTreeOperations', () => {
           } as ContentDocumentNode,
           {
             id: 'p3',
-            number: null,
+            numbers: {},
             type: 'CONTENT',
             format: 'TEXT',
             contents: { de: 'Third' },
@@ -4246,7 +4208,7 @@ describe('useTreeOperations', () => {
       const doc = inSection([
         {
           id: 'h1',
-          number: '1',
+          numbers: { de: '1' },
           type: 'HEADING',
           format: 'TEXT',
           contents: { de: 'Heading' },
@@ -4254,7 +4216,7 @@ describe('useTreeOperations', () => {
         } as HeadingDocumentNode,
         {
           id: 'p1',
-          number: null,
+          numbers: {},
           type: 'CONTENT',
           format: 'TEXT',
           contents: { de: 'Paragraph' },
@@ -4291,7 +4253,7 @@ describe('useTreeOperations', () => {
         children: [
           {
             id: 'p1',
-            number: null,
+            numbers: {},
             type: 'CONTENT',
             format: 'TEXT',
             contents: { de: 'A' },
@@ -4299,7 +4261,7 @@ describe('useTreeOperations', () => {
           } as ContentDocumentNode,
           {
             id: 'p2',
-            number: null,
+            numbers: {},
             type: 'CONTENT',
             format: 'TEXT',
             contents: { de: 'B' },
@@ -4307,7 +4269,7 @@ describe('useTreeOperations', () => {
           } as ContentDocumentNode,
           {
             id: 'p3',
-            number: null,
+            numbers: {},
             type: 'CONTENT',
             format: 'TEXT',
             contents: { de: 'C' },
@@ -4328,9 +4290,9 @@ describe('useTreeOperations', () => {
       const list = newDoc.children[0] as ListDocumentNode;
       expect(list.type).toBe('LIST');
       expect(list.children.length).toBe(3);
-      expect((list.children[0] as NumberedDocumentNode).number).toBe('1.');
-      expect((list.children[1] as NumberedDocumentNode).number).toBe('2.');
-      expect((list.children[2] as NumberedDocumentNode).number).toBe('3.');
+      expect((list.children[0] as NumberedDocumentNode).numbers.de).toBe('1.');
+      expect((list.children[1] as NumberedDocumentNode).numbers.de).toBe('2.');
+      expect((list.children[2] as NumberedDocumentNode).numbers.de).toBe('3.');
     });
 
     test('letters a lettered-list batch sequentially (a., b., c.)', () => {
@@ -4340,7 +4302,7 @@ describe('useTreeOperations', () => {
         children: [
           {
             id: 'p1',
-            number: null,
+            numbers: {},
             type: 'CONTENT',
             format: 'TEXT',
             contents: { de: 'A' },
@@ -4348,7 +4310,7 @@ describe('useTreeOperations', () => {
           } as ContentDocumentNode,
           {
             id: 'p2',
-            number: null,
+            numbers: {},
             type: 'CONTENT',
             format: 'TEXT',
             contents: { de: 'B' },
@@ -4356,7 +4318,7 @@ describe('useTreeOperations', () => {
           } as ContentDocumentNode,
           {
             id: 'p3',
-            number: null,
+            numbers: {},
             type: 'CONTENT',
             format: 'TEXT',
             contents: { de: 'C' },
@@ -4375,9 +4337,9 @@ describe('useTreeOperations', () => {
 
       const list = newDoc.children[0] as ListDocumentNode;
       expect(list.children.length).toBe(3);
-      expect((list.children[0] as NumberedDocumentNode).number).toBe('a.');
-      expect((list.children[1] as NumberedDocumentNode).number).toBe('b.');
-      expect((list.children[2] as NumberedDocumentNode).number).toBe('c.');
+      expect((list.children[0] as NumberedDocumentNode).numbers.de).toBe('a.');
+      expect((list.children[1] as NumberedDocumentNode).numbers.de).toBe('b.');
+      expect((list.children[2] as NumberedDocumentNode).numbers.de).toBe('c.');
     });
   });
 
@@ -4499,7 +4461,7 @@ describe('useTreeOperations', () => {
           children: [
             {
               id: 'p1',
-              number: null,
+              numbers: {},
               type: 'CONTENT',
               format: 'TEXT',
               contents: { de: 'Para' },
@@ -4507,7 +4469,6 @@ describe('useTreeOperations', () => {
             } as ContentDocumentNode,
             {
               id: 'list1',
-              number: null,
               type: 'LIST',
               children: [createListItem('li1', '1.', 'Item 1')],
             },
@@ -4533,7 +4494,7 @@ describe('useTreeOperations', () => {
           children: [
             {
               id: 'h1',
-              number: '1',
+              numbers: { de: '1' },
               type: 'HEADING',
               format: 'TEXT',
               contents: { de: 'Title' },
@@ -4541,7 +4502,6 @@ describe('useTreeOperations', () => {
             } as HeadingDocumentNode,
             {
               id: 'list1',
-              number: null,
               type: 'LIST',
               children: [createListItem('li1', '1.', 'Item 1')],
             },
@@ -4609,13 +4569,11 @@ describe('useTreeOperations', () => {
           children: [
             {
               id: 'list1',
-              number: null,
               type: 'LIST',
               children: [createListItem('li1', '1.', 'Item 1')],
             },
             {
               id: 'list2',
-              number: null,
               type: 'LIST',
               children: [createListItem('li2', '1.', 'Item 2')],
             },
@@ -4640,7 +4598,7 @@ describe('useTreeOperations', () => {
           children: [
             {
               id: 'p1',
-              number: null,
+              numbers: {},
               type: 'CONTENT',
               format: 'TEXT',
               contents: { de: 'Para' },
@@ -4648,7 +4606,6 @@ describe('useTreeOperations', () => {
             } as ContentDocumentNode,
             {
               id: 'list1',
-              number: null,
               type: 'LIST',
               children: [createListItem('li1', '1.', 'Item 1')],
             },
@@ -4673,13 +4630,11 @@ describe('useTreeOperations', () => {
           children: [
             {
               id: 'list1',
-              number: null,
               type: 'LIST',
               children: [createListItem('li1', '1.', 'Item 1')],
             },
             {
               id: 'list2',
-              number: null,
               type: 'LIST',
               children: [createListItem('li2', '1.', 'Item 2')],
             },
@@ -4701,14 +4656,13 @@ describe('useTreeOperations', () => {
         const doc = inSection([
           {
             id: 'fn1',
-            number: 'i.',
+            numbers: { de: 'i.' },
             type: 'FOOTNOTE',
             format: 'TEXT',
             contents: { de: 'Note' },
           } as FootnoteDocumentNode,
           {
             id: 'list1',
-            number: null,
             type: 'LIST',
             children: [createListItem('li1', '1.', 'Item 1')],
           },
@@ -4731,13 +4685,11 @@ describe('useTreeOperations', () => {
           children: [
             {
               id: 'list1',
-              number: null,
               type: 'LIST',
               children: [createListItem('li1', '1.', 'Item 1')],
             },
             {
               id: 'list2',
-              number: null,
               type: 'LIST',
               children: [createListItem('li2', '1.', 'Item 2')],
             },
@@ -4795,7 +4747,7 @@ describe('useTreeOperations', () => {
         children: [
           {
             id: 'p1',
-            number: null,
+            numbers: {},
             type: 'CONTENT',
             format: 'TEXT',
             contents: { de: 'Para' },
@@ -4803,7 +4755,6 @@ describe('useTreeOperations', () => {
           } as ContentDocumentNode,
           {
             id: 'list1',
-            number: null,
             type: 'LIST',
             children: [createListItem('li1', '1.', 'Item 1')],
           },
@@ -4854,13 +4805,11 @@ describe('useTreeOperations', () => {
         children: [
           {
             id: 'list1',
-            number: null,
             type: 'LIST',
             children: [createListItem('li1', '1.', 'Item 1')],
           },
           {
             id: 'list2',
-            number: null,
             type: 'LIST',
             children: [createListItem('li2', '1.', 'Item 2')],
           },
@@ -4963,7 +4912,7 @@ describe('useTreeOperations', () => {
       const docWithMarkdown = inSection([
         {
           id: 'p',
-          number: null,
+          numbers: {},
           type: 'CONTENT',
           format: 'NEWLINES',
           contents: { de: 'preserved' },
@@ -4989,7 +4938,7 @@ describe('useTreeOperations', () => {
         children: [
           {
             id: 'p',
-            number: null,
+            numbers: {},
             type: 'CONTENT',
             format: 'NEWLINES',
             contents: { de: 'one\ntwo' },
@@ -5018,7 +4967,7 @@ describe('useTreeOperations', () => {
         children: [
           {
             id: 'h',
-            number: '1',
+            numbers: { de: '1' },
             type: 'HEADING',
             format: 'NEWLINES',
             contents: { de: 'a\nb' },
@@ -5047,7 +4996,7 @@ describe('useTreeOperations', () => {
       children: [
         {
           id: 'A',
-          number: null,
+          numbers: {},
           type: 'CONTENT',
           format: 'TEXT',
           contents: { de: 'A' },
@@ -5055,7 +5004,7 @@ describe('useTreeOperations', () => {
         } as ContentDocumentNode,
         {
           id: 'B',
-          number: null,
+          numbers: {},
           type: 'CONTENT',
           format: 'TEXT',
           contents: { de: 'B' },
@@ -5063,7 +5012,7 @@ describe('useTreeOperations', () => {
         } as ContentDocumentNode,
         {
           id: 'C',
-          number: null,
+          numbers: {},
           type: 'CONTENT',
           format: 'TEXT',
           contents: { de: 'C' },
@@ -5071,7 +5020,7 @@ describe('useTreeOperations', () => {
         } as ContentDocumentNode,
         {
           id: 'D',
-          number: null,
+          numbers: {},
           type: 'CONTENT',
           format: 'TEXT',
           contents: { de: 'D' },
@@ -5257,14 +5206,14 @@ describe('useTreeOperations', () => {
       children: [
         {
           id: 'h1',
-          number: '1',
+          numbers: { de: '1' },
           type: 'HEADING',
           format: 'TEXT',
           contents: { de: 'Heading' },
           children: [
             {
               id: 'p1',
-              number: 'a',
+              numbers: { de: 'a' },
               type: 'CONTENT',
               format: 'TEXT',
               contents: { de: 'Hello' },
@@ -5272,7 +5221,7 @@ describe('useTreeOperations', () => {
             },
             {
               id: 'p1b',
-              number: 'b',
+              numbers: { de: 'b' },
               type: 'CONTENT',
               format: 'TEXT',
               contents: { de: 'world' },
@@ -5280,7 +5229,7 @@ describe('useTreeOperations', () => {
             },
             {
               id: 'h2',
-              number: '1.1',
+              numbers: { de: '1.1' },
               type: 'HEADING',
               format: 'TEXT',
               contents: { de: 'Sub' },
@@ -5316,14 +5265,14 @@ describe('useTreeOperations', () => {
         children: [
           {
             id: 'h1',
-            number: null,
+            numbers: {},
             type: 'HEADING',
             format: 'TEXT',
             contents: { de: 'H' },
             children: [
               {
                 id: 'p1',
-                number: null,
+                numbers: {},
                 type: 'CONTENT',
                 format: 'TEXT',
                 contents: { de: 'a' },
@@ -5331,7 +5280,7 @@ describe('useTreeOperations', () => {
               },
               {
                 id: 'pmid',
-                number: null,
+                numbers: {},
                 type: 'CONTENT',
                 format: 'TEXT',
                 contents: { de: 'b' },
@@ -5339,7 +5288,7 @@ describe('useTreeOperations', () => {
               },
               {
                 id: 'p1b',
-                number: null,
+                numbers: {},
                 type: 'CONTENT',
                 format: 'TEXT',
                 contents: { de: 'c' },
@@ -5372,14 +5321,12 @@ describe('useTreeOperations', () => {
         children: [
           {
             id: 'img1',
-            number: null,
             type: 'IMAGE',
             format: 'TEXT',
             contents: { de: 'a' },
           },
           {
             id: 'img2',
-            number: null,
             type: 'IMAGE',
             format: 'TEXT',
             contents: { de: 'b' },
@@ -5404,7 +5351,7 @@ describe('useTreeOperations', () => {
       // p1b should be removed; p1 should now hold the joined content.
       expect(h1.children.map((c) => c.id)).toEqual(['p1', 'h2']);
       const merged = h1.children[0] as ContentDocumentNode;
-      expect(merged.number).toBe('a');
+      expect(merged.numbers.de).toBe('a');
       expect(merged.contents.de).toBe('Hello\nworld');
     });
 
@@ -5415,7 +5362,7 @@ describe('useTreeOperations', () => {
         children: [
           {
             id: 'pA',
-            number: null,
+            numbers: {},
             type: 'CONTENT',
             format: 'NEWLINES',
             contents: { de: 'D-A', en: 'E-A' },
@@ -5423,7 +5370,7 @@ describe('useTreeOperations', () => {
           },
           {
             id: 'pB',
-            number: null,
+            numbers: {},
             type: 'CONTENT',
             format: 'NEWLINES',
             contents: { de: '', en: 'E-B', fr: 'F-B' },
@@ -5462,7 +5409,7 @@ describe('useTreeOperations', () => {
         children: [
           {
             id: 'pA',
-            number: null,
+            numbers: {},
             type: 'CONTENT',
             format: 'NEWLINES',
             contents: { de: 'a' },
@@ -5470,7 +5417,7 @@ describe('useTreeOperations', () => {
           },
           {
             id: 'pB',
-            number: null,
+            numbers: {},
             type: 'CONTENT',
             format: 'MARKDOWN_MINIMAL',
             contents: { de: 'b' },
@@ -5495,14 +5442,14 @@ describe('useTreeOperations', () => {
         children: [
           {
             id: 'pA',
-            number: null,
+            numbers: {},
             type: 'CONTENT',
             format: 'TEXT',
             contents: { de: 'A' },
             children: [
               {
                 id: 'fnA1',
-                number: 'i',
+                numbers: { de: 'i' },
                 type: 'FOOTNOTE',
                 format: 'TEXT',
                 contents: { de: 'fnA1' },
@@ -5511,21 +5458,21 @@ describe('useTreeOperations', () => {
           },
           {
             id: 'pB',
-            number: null,
+            numbers: {},
             type: 'CONTENT',
             format: 'TEXT',
             contents: { de: 'B' },
             children: [
               {
                 id: 'fnB1',
-                number: 'ii',
+                numbers: { de: 'ii' },
                 type: 'FOOTNOTE',
                 format: 'TEXT',
                 contents: { de: 'fnB1' },
               },
               {
                 id: 'fnB2',
-                number: 'iii',
+                numbers: { de: 'iii' },
                 type: 'FOOTNOTE',
                 format: 'TEXT',
                 contents: { de: 'fnB2' },
@@ -5550,7 +5497,7 @@ describe('useTreeOperations', () => {
         children: [
           {
             id: 'hA',
-            number: '1',
+            numbers: { de: '1' },
             type: 'HEADING',
             format: 'TEXT',
             contents: { de: 'Foo' },
@@ -5558,7 +5505,7 @@ describe('useTreeOperations', () => {
           },
           {
             id: 'hB',
-            number: '2',
+            numbers: { de: '2' },
             type: 'HEADING',
             format: 'TEXT',
             contents: { de: 'Bar' },
@@ -5573,7 +5520,7 @@ describe('useTreeOperations', () => {
       const newDoc = mockCommit.mock.calls[0][0] as DocumentRootNode;
       const merged = newDoc.children[0] as HeadingDocumentNode;
       expect(merged.id).toBe('hA');
-      expect(merged.number).toBe('1');
+      expect(merged.numbers.de).toBe('1');
       expect(merged.contents.de).toBe('Foo Bar');
     });
 
@@ -5585,7 +5532,7 @@ describe('useTreeOperations', () => {
         children: [
           {
             id: 'hA',
-            number: null,
+            numbers: {},
             type: 'HEADING',
             format: 'TEXT',
             contents: { de: 'A' },
@@ -5593,7 +5540,7 @@ describe('useTreeOperations', () => {
           },
           {
             id: 'hB',
-            number: null,
+            numbers: {},
             type: 'HEADING',
             format: 'TEXT',
             contents: { de: 'B' },
@@ -5617,14 +5564,14 @@ describe('useTreeOperations', () => {
         children: [
           {
             id: 'hA',
-            number: null,
+            numbers: {},
             type: 'HEADING',
             format: 'TEXT',
             contents: { de: 'A' },
             children: [
               {
                 id: 'pA1',
-                number: null,
+                numbers: {},
                 type: 'CONTENT',
                 format: 'TEXT',
                 contents: { de: 'aa' },
@@ -5634,14 +5581,14 @@ describe('useTreeOperations', () => {
           },
           {
             id: 'hB',
-            number: null,
+            numbers: {},
             type: 'HEADING',
             format: 'TEXT',
             contents: { de: 'B' },
             children: [
               {
                 id: 'pB1',
-                number: null,
+                numbers: {},
                 type: 'CONTENT',
                 format: 'TEXT',
                 contents: { de: 'bb' },
@@ -5667,21 +5614,21 @@ describe('useTreeOperations', () => {
         children: [
           {
             id: 'pHolder',
-            number: null,
+            numbers: {},
             type: 'CONTENT',
             format: 'TEXT',
             contents: { de: '' },
             children: [
               {
                 id: 'fnA',
-                number: 'i',
+                numbers: { de: 'i' },
                 type: 'FOOTNOTE',
                 format: 'TEXT',
                 contents: { de: 'first' },
               },
               {
                 id: 'fnB',
-                number: 'ii',
+                numbers: { de: 'ii' },
                 type: 'FOOTNOTE',
                 format: 'TEXT',
                 contents: { de: 'second' },
@@ -5709,7 +5656,6 @@ describe('useTreeOperations', () => {
         children: [
           {
             id: 'list1',
-            number: null,
             type: 'LIST',
             children: [
               createListItem('liA', '1.', 'A'),
@@ -5738,13 +5684,11 @@ describe('useTreeOperations', () => {
         children: [
           {
             id: 'listA',
-            number: null,
             type: 'LIST',
             children: [createListItem('liA1', '1.', 'A1')],
           },
           {
             id: 'listB',
-            number: null,
             type: 'LIST',
             children: [createListItem('liB1', '1.', 'B1'), createListItem('liB2', '2.', 'B2')],
           },
@@ -5775,7 +5719,7 @@ describe('useTreeOperations', () => {
         children: [
           {
             id: 'pA',
-            number: null,
+            numbers: {},
             type: 'CONTENT',
             format: 'TEXT',
             contents: { de: 'A' },
@@ -5783,7 +5727,7 @@ describe('useTreeOperations', () => {
           },
           {
             id: 'pB',
-            number: null,
+            numbers: {},
             type: 'CONTENT',
             format: 'TEXT',
             contents: { de: 'B' },
@@ -5791,7 +5735,7 @@ describe('useTreeOperations', () => {
           },
           {
             id: 'pC',
-            number: null,
+            numbers: {},
             type: 'CONTENT',
             format: 'TEXT',
             contents: { de: 'C' },
@@ -5827,7 +5771,6 @@ describe('useTreeOperations', () => {
         children: [
           {
             id: 'list1',
-            number: null,
             type: 'LIST',
             children: [
               createListItem('liA', '1.', 'A'),
@@ -5866,7 +5809,6 @@ describe('useTreeOperations', () => {
         children: [
           {
             id: 'list1',
-            number: null,
             type: 'LIST',
             children: [createListItem('liA', '1.', 'A'), createListItem('liB', '2.', 'B')],
           },
@@ -5884,7 +5826,6 @@ describe('useTreeOperations', () => {
         children: [
           {
             id: 'list1',
-            number: null,
             type: 'LIST',
             children: [createListItem('li1', '1.', 'A')],
           },

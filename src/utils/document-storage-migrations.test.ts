@@ -23,8 +23,8 @@ const makeV1Entry = (tree: Record<string, unknown>) => ({
 });
 
 describe('document-storage-migrations', () => {
-  it('exposes SCHEMA_VERSION = 3', () => {
-    expect(SCHEMA_VERSION).toBe(3);
+  it('exposes SCHEMA_VERSION = 4', () => {
+    expect(SCHEMA_VERSION).toBe(4);
   });
 
   describe('v1 → v2 (issue #103: type uppercase)', () => {
@@ -171,7 +171,7 @@ describe('document-storage-migrations', () => {
 
     it('bumps schemaVersion', () => {
       const out = migrateEntry(makeV2Entry([]));
-      expect((out as { schemaVersion: number }).schemaVersion).toBe(3);
+      expect((out as { schemaVersion: number }).schemaVersion).toBe(SCHEMA_VERSION);
     });
 
     it('drops the dummy contents and format of a content group', () => {
@@ -187,7 +187,9 @@ describe('document-storage-migrations', () => {
           },
         ])
       );
-      expect(treeOf(out)).toEqual([{ id: 'g', number: '1', type: 'CONTENT_GROUP', children: [] }]);
+      expect(treeOf(out)).toEqual([
+        { id: 'g', numbers: { de: '1' }, type: 'CONTENT_GROUP', children: [] },
+      ]);
     });
 
     it('gives tables and definition lists a children array and no number', () => {
@@ -206,7 +208,6 @@ describe('document-storage-migrations', () => {
       expect(treeOf(out)).toEqual([
         {
           id: 't',
-          number: null,
           type: 'TABLE',
           format: 'MARKDOWN',
           contents: { de: '| a |' },
@@ -214,7 +215,6 @@ describe('document-storage-migrations', () => {
         },
         {
           id: 'd',
-          number: null,
           type: 'DEFINITION_LIST',
           format: 'MARKDOWN',
           contents: { de: 'a :: b' },
@@ -230,7 +230,7 @@ describe('document-storage-migrations', () => {
           { id: 'i', number: '1', type: 'IMAGE', format: 'TEXT', contents: { de: 'alt' } },
         ])
       );
-      expect(treeOf(out).map((n) => n.number)).toEqual([null, null]);
+      expect(treeOf(out).some((n) => 'number' in n || 'numbers' in n)).toBe(false);
     });
 
     it.each([
@@ -298,6 +298,24 @@ describe('document-storage-migrations', () => {
         ])
       );
       expect('status' in out && out.status).toBe('incompatible');
+    });
+  });
+
+  describe('v3 → v4 (numbers by language)', () => {
+    it('gives each node its number in its own languages', () => {
+      const heading = { type: 'HEADING', format: 'TEXT', contents: { de: 'Zweck', fr: 'But' } };
+      const out = migrateEntry({
+        ...makeV1Entry({
+          id: 'r',
+          type: 'DOCUMENT',
+          children: [{ ...heading, id: 'h', number: '1', children: [] }],
+        }),
+        schemaVersion: 3,
+      });
+      expect(out).toMatchObject({
+        schemaVersion: 4,
+        tree: { children: [{ ...heading, id: 'h', numbers: { de: '1', fr: '1' } }] },
+      });
     });
   });
 

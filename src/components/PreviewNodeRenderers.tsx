@@ -9,6 +9,7 @@ import type {
   TableDocumentNode,
 } from '../types/document';
 import { renderContent } from '../utils/format-render';
+import { numberIn } from '../utils/numbers';
 import { NumberBadgeDisplay } from './NumberBadge';
 
 /**
@@ -98,7 +99,7 @@ export function HeadingNode({
   return (
     <section id={node.id} className="mb-2">
       <Tag className={className}>
-        <NumberBadgeDisplay value={node.number} className="mr-2" />
+        <NumberBadgeDisplay value={numberIn(node.numbers, language)} className="mr-2" />
         <MarkupSpan source={text} format={node.format} />
       </Tag>
       {otherChildren.map((child) => (
@@ -118,7 +119,9 @@ export function ContentNode({
 }) {
   const text = node.contents[language] ?? '';
   const footnotes = node.children.filter((c) => c.type === 'FOOTNOTE');
-  const numberBadge = <NumberBadgeDisplay value={node.number} className="font-bold mr-1" />;
+  const numberBadge = (
+    <NumberBadgeDisplay value={numberIn(node.numbers, language)} className="font-bold mr-1" />
+  );
 
   return (
     <div className="my-1">
@@ -175,7 +178,13 @@ export function ListItemNode({
     : [];
   const firstContentIsBlock = firstContent ? isBlockFormat(firstContent.format) : false;
 
-  const marker = <NumberBadgeDisplay value={node.number} className="font-bold mr-1" bullet />;
+  const marker = (
+    <NumberBadgeDisplay
+      value={numberIn(node.numbers, language)}
+      className="font-bold mr-1"
+      bullet
+    />
+  );
 
   return (
     <div className="my-1">
@@ -224,7 +233,9 @@ export function FootnoteSection({
         {footnotes.map((fn) => {
           if (fn.type !== 'FOOTNOTE') return null;
           const text = fn.contents[language] ?? '';
-          const numberBadge = <NumberBadgeDisplay value={fn.number} className="font-bold mr-1" />;
+          const numberBadge = (
+            <NumberBadgeDisplay value={numberIn(fn.numbers, language)} className="font-bold mr-1" />
+          );
           if (isBlockFormat(fn.format)) {
             return (
               <div key={fn.id} className="text-sm flex items-baseline">

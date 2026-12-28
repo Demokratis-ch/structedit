@@ -20,7 +20,7 @@ import {
 
 const createTestNode = (): HeadingDocumentNode => ({
   id: 'h1',
-  number: '1',
+  numbers: { de: '1' },
   type: 'HEADING',
   format: 'TEXT',
   contents: { de: 'Test Heading' },
@@ -141,7 +141,7 @@ describe('RecursiveTreeNode', () => {
     test('heading with null number renders a dashed placeholder badge', () => {
       const node: HeadingDocumentNode = {
         id: 'h-no-num',
-        number: null,
+        numbers: {},
         type: 'HEADING',
         format: 'TEXT',
         contents: { de: 'Unnumbered Heading' },
@@ -157,7 +157,7 @@ describe('RecursiveTreeNode', () => {
       const onNumberDoubleClick = vi.fn();
       const node: HeadingDocumentNode = {
         id: 'h-no-num',
-        number: null,
+        numbers: {},
         type: 'HEADING',
         format: 'TEXT',
         contents: { de: 'Unnumbered Heading' },
@@ -186,7 +186,7 @@ describe('RecursiveTreeNode', () => {
       const onNumberDoubleClick = vi.fn();
       const node: ListItemDocumentNode = {
         id: 'li-no-num',
-        number: null,
+        numbers: {},
         type: 'LIST_ITEM',
         children: [],
       };
@@ -205,7 +205,7 @@ describe('RecursiveTreeNode', () => {
       const onNumberDoubleClick = vi.fn();
       const node: ContentGroupDocumentNode = {
         id: 'g',
-        number: '2',
+        numbers: { de: '2' },
         type: 'CONTENT_GROUP',
         children: [],
       };
@@ -222,7 +222,7 @@ describe('RecursiveTreeNode', () => {
     test('footnote with null number renders a dashed placeholder badge', () => {
       const node: FootnoteDocumentNode = {
         id: 'fn-no-num',
-        number: null,
+        numbers: {},
         type: 'FOOTNOTE',
         format: 'TEXT',
         contents: { de: 'A footnote' },
@@ -236,7 +236,7 @@ describe('RecursiveTreeNode', () => {
     test('content node with null number renders a dashed placeholder badge', () => {
       const node: ContentDocumentNode = {
         id: 'c-no-num',
-        number: null,
+        numbers: {},
         type: 'CONTENT',
         format: 'TEXT',
         contents: { de: 'Some paragraph' },
@@ -252,7 +252,7 @@ describe('RecursiveTreeNode', () => {
       const onNumberDoubleClick = vi.fn();
       const node: ContentDocumentNode = {
         id: 'c-with-num',
-        number: '2.',
+        numbers: { de: '2.' },
         type: 'CONTENT',
         format: 'TEXT',
         contents: { de: 'Numbered paragraph' },
@@ -273,7 +273,6 @@ describe('RecursiveTreeNode', () => {
     test('a list has no number, so it shows no number badge', () => {
       const node: ListDocumentNode = {
         id: 'list-no-num',
-        number: null,
         type: 'LIST',
         children: [],
       };
@@ -287,7 +286,7 @@ describe('RecursiveTreeNode', () => {
       const onNumberDoubleClick = vi.fn();
       const node: FootnoteDocumentNode = {
         id: 'fn-with-num',
-        number: 'i.',
+        numbers: { de: 'i.' },
         type: 'FOOTNOTE',
         format: 'TEXT',
         contents: { de: 'A footnote' },
@@ -306,7 +305,7 @@ describe('RecursiveTreeNode', () => {
     test('badge in display mode renders the number as MARKDOWN_MINIMAL', () => {
       const node: HeadingDocumentNode = {
         id: 'h-md',
-        number: '**1**',
+        numbers: { de: '**1**' },
         type: 'HEADING',
         format: 'TEXT',
         contents: { de: 'Bold number heading' },
@@ -324,7 +323,7 @@ describe('RecursiveTreeNode', () => {
     test('badge in edit mode shows the raw markdown source for editing', () => {
       const node: HeadingDocumentNode = {
         id: 'h-md-edit',
-        number: '**1**',
+        numbers: { de: '**1**' },
         type: 'HEADING',
         format: 'TEXT',
         contents: { de: 'Bold number heading' },
@@ -345,7 +344,7 @@ describe('RecursiveTreeNode', () => {
     test('number input carries data-structedit-field and data-structedit-node-id for inline-mark targeting', () => {
       const node: HeadingDocumentNode = {
         id: 'h-attr',
-        number: '1',
+        numbers: { de: '1' },
         type: 'HEADING',
         format: 'TEXT',
         contents: { de: 'x' },
@@ -579,7 +578,7 @@ describe('RecursiveTreeNode', () => {
     test('content-bearing node shows "<type> · <format>"', () => {
       const node: ContentDocumentNode = {
         id: 'p',
-        number: null,
+        numbers: {},
         type: 'CONTENT',
         format: 'MARKDOWN',
         contents: { de: '**bold**' },
@@ -598,7 +597,7 @@ describe('RecursiveTreeNode', () => {
     test('container-only node (LIST_ITEM) shows just the type, no format', () => {
       const node: ListItemDocumentNode = {
         id: 'li',
-        number: '1.',
+        numbers: { de: '1.' },
         type: 'LIST_ITEM',
         children: [],
       };

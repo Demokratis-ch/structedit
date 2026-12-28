@@ -350,7 +350,7 @@ describe('file-processing', () => {
   });
 
   describe('processJsonEnvelopeFile', () => {
-    // A minimal but structurally valid DocTree envelope (DocTreeVersion 1).
+    // A minimal but structurally valid DocTree envelope (DocTreeVersion 1, which is still read).
     const makeEnvelope = (title: Record<string, string>) => ({
       DocTreeVersion: 1,
       metadata: { title },
@@ -428,7 +428,7 @@ describe('file-processing', () => {
     });
 
     it('rejects an envelope from an unsupported DocTreeVersion', async () => {
-      const envelope = { ...makeEnvelope({ de: 'X' }), DocTreeVersion: 2 };
+      const envelope = { ...makeEnvelope({ de: 'X' }), DocTreeVersion: 3 };
       const file = jsonFile(JSON.stringify(envelope));
       await expect(processJsonEnvelopeFile(file)).rejects.toThrow(/version/i);
     });
@@ -480,7 +480,7 @@ describe('file-processing', () => {
       });
 
       it('throws on an unsupported DocTreeVersion', () => {
-        const raw = JSON.stringify({ ...makeEnvelope({ de: 'X' }), DocTreeVersion: 2 });
+        const raw = JSON.stringify({ ...makeEnvelope({ de: 'X' }), DocTreeVersion: 3 });
         expect(() => processJsonEnvelopeString(raw, { name: 'x', originalFilename: null })).toThrow(
           /version/i
         );
@@ -502,21 +502,20 @@ describe('file-processing', () => {
 });
 
 it('opens a platform export with a table, a definition list and a content group and exports it unchanged', () => {
-  // Shape as emitted by the platform's JsonEnvelopeV1Serializer.
+  // Shape as emitted by the platform's JsonEnvelopeV1Serializer, with numbers by language.
   const document = {
     id: 'root',
     type: 'DOCUMENT',
     children: [
       {
         id: 'h1',
-        number: 'Art. 1',
+        numbers: { de: 'Art. 1' },
         type: 'HEADING',
         contents: { de: 'Begriffe' },
         format: 'TEXT',
         children: [
           {
             id: 't1',
-            number: null,
             type: 'TABLE',
             contents: {
               de: '| Begriff | Bedeutung |\n| --- | --- |\n| Bund | Eidgenossenschaft |',
@@ -525,7 +524,7 @@ it('opens a platform export with a table, a definition list and a content group 
             children: [
               {
                 id: 'f1',
-                number: '1',
+                numbers: { de: '1' },
                 type: 'FOOTNOTE',
                 contents: { de: 'Stand 2026.' },
                 format: 'MARKDOWN_MINIMAL',
@@ -534,7 +533,6 @@ it('opens a platform export with a table, a definition list and a content group 
           },
           {
             id: 'd1',
-            number: null,
             type: 'DEFINITION_LIST',
             contents: { de: 'Bund :: Eidgenossenschaft' },
             format: 'MARKDOWN',
@@ -542,12 +540,12 @@ it('opens a platform export with a table, a definition list and a content group 
           },
           {
             id: 'g1',
-            number: '2',
+            numbers: { de: '2' },
             type: 'CONTENT_GROUP',
             children: [
               {
                 id: 'c1',
-                number: null,
+                numbers: {},
                 type: 'CONTENT',
                 contents: { de: 'Es gilt für:' },
                 format: 'TEXT',
@@ -555,17 +553,16 @@ it('opens a platform export with a table, a definition list and a content group 
               },
               {
                 id: 'l1',
-                number: null,
                 type: 'LIST',
                 children: [
                   {
                     id: 'li1',
-                    number: 'a.',
+                    numbers: { de: 'a.' },
                     type: 'LIST_ITEM',
                     children: [
                       {
                         id: 'c2',
-                        number: null,
+                        numbers: {},
                         type: 'CONTENT',
                         contents: { de: 'den Bund.' },
                         format: 'TEXT',
@@ -582,7 +579,7 @@ it('opens a platform export with a table, a definition list and a content group 
     ],
   };
   const raw = JSON.stringify({
-    DocTreeVersion: 1,
+    DocTreeVersion: 2,
     metadata: { title: { de: 'Gesetz' } },
     document,
   });
@@ -655,4 +652,38 @@ it('says so when the envelope itself is off', () => {
   expect(() => processJsonEnvelopeString(raw, { name: 'x', originalFilename: null })).toThrow(
     /metadata: missing/
   );
+});
+
+it('reads a DocTree v1 file: its one number goes to the languages of the text', () => {
+  const v1 = JSON.stringify({
+    DocTreeVersion: 1,
+    metadata: { title: {} },
+    document: {
+      id: 'root',
+      type: 'DOCUMENT',
+      children: [
+        {
+          id: 'h1',
+          number: '1',
+          type: 'HEADING',
+          contents: { de: 'Zweck', fr: 'But' },
+          format: 'TEXT',
+          children: [],
+        },
+        { id: 'l1', number: null, type: 'LIST', children: [] },
+      ],
+    },
+  });
+  const { doc } = processJsonEnvelopeString(v1, { name: 'x', originalFilename: null });
+  expect(doc.children).toEqual([
+    {
+      id: 'h1',
+      numbers: { de: '1', fr: '1' },
+      type: 'HEADING',
+      contents: { de: 'Zweck', fr: 'But' },
+      format: 'TEXT',
+      children: [],
+    },
+    { id: 'l1', type: 'LIST', children: [] },
+  ]);
 });

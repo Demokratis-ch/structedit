@@ -69,7 +69,7 @@ export const romanSectionTransform: TreeTransform = (
       const language = Object.keys(contentNode.contents)[0] as Language;
       currentSection = {
         id: generateId(),
-        number: sectionMatch.number,
+        numbers: { [language]: sectionMatch.number },
         type: 'HEADING',
         format: 'TEXT',
         contents: { [language]: sectionMatch.rest },

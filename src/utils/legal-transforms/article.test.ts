@@ -12,7 +12,7 @@ describe('articleTransform', () => {
     expect(result.children).toHaveLength(1);
     expect(result.children[0].type).toBe('HEADING');
     const h = result.children[0] as HeadingDocumentNode;
-    expect(h.number).toBe('Art. 1');
+    expect(h.numbers.de).toBe('Art. 1');
     expect(h.contents.de).toBe('Title');
   });
 
@@ -39,10 +39,10 @@ describe('articleTransform', () => {
     expect(result.children).toHaveLength(2);
     const art1 = result.children[0] as HeadingDocumentNode;
     const art2 = result.children[1] as HeadingDocumentNode;
-    expect(art1.number).toBe('Art. 1');
+    expect(art1.numbers.de).toBe('Art. 1');
     expect(art1.contents.de).toBe('First');
     expect(art1.children).toHaveLength(1);
-    expect(art2.number).toBe('Art. 2');
+    expect(art2.numbers.de).toBe('Art. 2');
     expect(art2.contents.de).toBe('Second');
     expect(art2.children).toHaveLength(1);
   });
@@ -58,7 +58,7 @@ describe('articleTransform', () => {
     expect(section.children).toHaveLength(1);
     expect(section.children[0].type).toBe('HEADING');
     const article = section.children[0] as HeadingDocumentNode;
-    expect(article.number).toBe('Art. 1');
+    expect(article.numbers.de).toBe('Art. 1');
     expect(article.contents.de).toBe('Title');
   });
 
@@ -85,7 +85,7 @@ describe('articleTransform', () => {
     expect(result.children).toHaveLength(1);
     expect(result.children[0].type).toBe('HEADING');
     const h = result.children[0] as HeadingDocumentNode;
-    expect(h.number).toBe('Art. 1');
+    expect(h.numbers.de).toBe('Art. 1');
     expect(h.contents.de).toBe('Lorem ipsum');
   });
 
@@ -97,7 +97,7 @@ describe('articleTransform', () => {
     expect(result.children).toHaveLength(1);
     const h = result.children[0] as HeadingDocumentNode;
     expect(h.type).toBe('HEADING');
-    expect(h.number).toBe('§ 5');
+    expect(h.numbers.de).toBe('§ 5');
     expect(h.contents.de).toBe('Some title');
   });
 
@@ -133,7 +133,7 @@ describe('articleTransform', () => {
 
     const h = result.children[0] as HeadingDocumentNode;
     expect(h.type).toBe('HEADING');
-    expect(h.number).toBe('Art. 1 Abs. 2');
+    expect(h.numbers.de).toBe('Art. 1 Abs. 2');
     expect(h.contents.de).toBe('Title');
   });
 
@@ -144,7 +144,7 @@ describe('articleTransform', () => {
 
     const h = result.children[0] as HeadingDocumentNode;
     expect(h.type).toBe('HEADING');
-    expect(h.number).toBe('Art. 12a');
+    expect(h.numbers.de).toBe('Art. 12a');
     expect(h.contents.de).toBe('Title');
   });
 
@@ -155,7 +155,7 @@ describe('articleTransform', () => {
 
     const h = result.children[0] as HeadingDocumentNode;
     expect(h.type).toBe('HEADING');
-    expect(h.number).toBe('Art. 46 b)');
+    expect(h.numbers.de).toBe('Art. 46 b)');
     expect(h.contents.de).toBe('Title');
     expect(h.children).toHaveLength(1);
   });
@@ -167,7 +167,7 @@ describe('articleTransform', () => {
 
     const h = result.children[0] as HeadingDocumentNode;
     expect(h.type).toBe('HEADING');
-    expect(h.number).toBe('Art. 1');
+    expect(h.numbers.de).toBe('Art. 1');
     expect(h.contents.de).toBe('');
     expect(h.children).toHaveLength(1);
   });
@@ -179,7 +179,7 @@ describe('articleTransform', () => {
 
     const h = result.children[0] as HeadingDocumentNode;
     expect(h.type).toBe('HEADING');
-    expect(h.number).toBe('Art. 1 Abs. 2 c)');
+    expect(h.numbers.de).toBe('Art. 1 Abs. 2 c)');
     expect(h.contents.de).toBe('Title');
     expect(h.children).toHaveLength(1);
   });
@@ -223,7 +223,7 @@ describe('articleTransform', () => {
     expect(subsection.children).toHaveLength(1);
     expect(subsection.children[0].type).toBe('HEADING');
     const article = subsection.children[0] as HeadingDocumentNode;
-    expect(article.number).toBe('Art. 1');
+    expect(article.numbers.de).toBe('Art. 1');
     expect(article.contents.de).toBe('Deep');
   });
 
@@ -257,7 +257,7 @@ describe('articleTransform', () => {
   it('keeps the footnotes of a paragraph it turns into a heading', () => {
     const note = {
       id: 'f1',
-      number: '1',
+      numbers: { de: '1' },
       type: 'FOOTNOTE' as const,
       format: 'TEXT' as const,
       contents: { de: 'SR 101' },

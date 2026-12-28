@@ -34,7 +34,7 @@ import { buildIndices, getNodeAtPath } from './tree-utils';
 
 const content = (id: string, text: string, number: string | null = null): ContentDocumentNode => ({
   id,
-  number,
+  numbers: number ? { de: number } : {},
   type: 'CONTENT',
   format: 'TEXT',
   contents: { de: text },
@@ -43,7 +43,7 @@ const content = (id: string, text: string, number: string | null = null): Conten
 
 const heading = (id: string, text: string, number: string | null = null): HeadingDocumentNode => ({
   id,
-  number,
+  numbers: number ? { de: number } : {},
   type: 'HEADING',
   format: 'TEXT',
   contents: { de: text },
@@ -56,14 +56,14 @@ const listItem = (
   number: string | null = null
 ): ListItemDocumentNode => ({
   id,
-  number,
+  numbers: number ? { de: number } : {},
   type: 'LIST_ITEM',
   children: [content(`${id}-c`, text)],
 });
 
 const footnote = (id: string, text: string, format: NodeFormat = 'TEXT'): FootnoteDocumentNode => ({
   id,
-  number: null,
+  numbers: {},
   type: 'FOOTNOTE',
   format,
   contents: { de: text },
@@ -71,14 +71,12 @@ const footnote = (id: string, text: string, format: NodeFormat = 'TEXT'): Footno
 
 const list = (id: string, children: ListItemDocumentNode[]): ListDocumentNode => ({
   id,
-  number: null,
   type: 'LIST',
   children,
 });
 
 const table = (id: string, text: string): TableDocumentNode => ({
   id,
-  number: null,
   type: 'TABLE',
   format: 'MARKDOWN',
   contents: { de: text },
@@ -143,7 +141,6 @@ describe('resolveMergeTargets', () => {
   test('filters out descendant ids (outermost wins) without blocking the merge', () => {
     const list: ListDocumentNode = {
       id: 'list1',
-      number: null,
       type: 'LIST',
       children: [listItem('li1', 'one'), listItem('li2', 'two')],
     };
@@ -189,44 +186,40 @@ describe('flattenListToContents', () => {
   test('turns each list_item into a content node carrying its number', () => {
     const list: ListDocumentNode = {
       id: 'list1',
-      number: null,
       type: 'LIST',
       children: [listItem('li1', 'one', '1.'), listItem('li2', 'two', '2.')],
     };
     const out = flattenListToContents(list);
     expect(out).toHaveLength(2);
-    expect(out[0]).toMatchObject({ id: 'li1', type: 'CONTENT', number: '1.' });
+    expect(out[0]).toMatchObject({ id: 'li1', type: 'CONTENT', numbers: { de: '1.' } });
     expect((out[0] as ContentDocumentNode).contents).toEqual({ de: 'one' });
-    expect(out[1]).toMatchObject({ id: 'li2', type: 'CONTENT', number: '2.' });
+    expect(out[1]).toMatchObject({ id: 'li2', type: 'CONTENT', numbers: { de: '2.' } });
   });
 
   test('synthesizes a placeholder content node when a list_item has no content child', () => {
     const list: ListDocumentNode = {
       id: 'list1',
-      number: null,
       type: 'LIST',
-      children: [{ id: 'li1', number: '1.', type: 'LIST_ITEM', children: [] }],
+      children: [{ id: 'li1', numbers: { de: '1.' }, type: 'LIST_ITEM', children: [] }],
     };
     const out = flattenListToContents(list);
     expect(out).toHaveLength(1);
-    expect(out[0]).toMatchObject({ id: 'li1', type: 'CONTENT', number: '1.' });
+    expect(out[0]).toMatchObject({ id: 'li1', type: 'CONTENT', numbers: { de: '1.' } });
   });
 
   test('recursively flattens nested lists after the carrying content node', () => {
     const nested: ListDocumentNode = {
       id: 'nested',
-      number: null,
       type: 'LIST',
       children: [listItem('li1a', 'inner', 'a.')],
     };
     const list: ListDocumentNode = {
       id: 'list1',
-      number: null,
       type: 'LIST',
       children: [
         {
           id: 'li1',
-          number: '1.',
+          numbers: { de: '1.' },
           type: 'LIST_ITEM',
           children: [content('li1-c', 'outer'), nested],
         },
@@ -234,14 +227,14 @@ describe('flattenListToContents', () => {
     };
     const out = flattenListToContents(list);
     expect(out.map((n) => n.id)).toEqual(['li1', 'li1a']);
-    expect(out[0]).toMatchObject({ number: '1.', type: 'CONTENT' });
-    expect(out[1]).toMatchObject({ number: 'a.', type: 'CONTENT' });
+    expect(out[0]).toMatchObject({ numbers: { de: '1.' }, type: 'CONTENT' });
+    expect(out[1]).toMatchObject({ numbers: { de: 'a.' }, type: 'CONTENT' });
   });
 });
 
 describe('createNewSiblingNode', () => {
   test('creates a LIST_ITEM with a CONTENT child when the parent is a LIST', () => {
-    const parent: ListDocumentNode = { id: 'l', number: null, type: 'LIST', children: [] };
+    const parent: ListDocumentNode = { id: 'l', type: 'LIST', children: [] };
     const node = createNewSiblingNode(parent, 'de') as ListItemDocumentNode;
     expect(node.type).toBe('LIST_ITEM');
     expect(node.children[0].type).toBe('CONTENT');
@@ -301,7 +294,6 @@ describe('indentNodeInDoc', () => {
   test('nests a list_item under the preceding list_item via a new nested list', () => {
     const list: ListDocumentNode = {
       id: 'list1',
-      number: null,
       type: 'LIST',
       children: [listItem('li1', 'one'), listItem('li2', 'two')],
     };
@@ -333,12 +325,11 @@ describe('outdentNodeInDoc', () => {
   test('lifts a node out of a list_item, splitting the list around it (issue #101)', () => {
     const list: ListDocumentNode = {
       id: 'list1',
-      number: null,
       type: 'LIST',
       children: [
         {
           id: 'li1',
-          number: '1.',
+          numbers: { de: '1.' },
           type: 'LIST_ITEM',
           children: [content('before', 'b'), table('trapped', '| T |'), content('after', 'a')],
         },
@@ -379,7 +370,7 @@ describe('outdentNodeInDoc', () => {
     const inner = list('inner', [listItem('li1a', 'nested')]);
     const li1: ListItemDocumentNode = {
       id: 'li1',
-      number: '1.',
+      numbers: { de: '1.' },
       type: 'LIST_ITEM',
       children: [content('li1-c', 'x'), inner],
     };
@@ -404,12 +395,11 @@ describe('liftNodeOutOfListItem', () => {
   test('splits the list_item and list around the lifted node, preserving order', () => {
     const list: ListDocumentNode = {
       id: 'list1',
-      number: null,
       type: 'LIST',
       children: [
         {
           id: 'li1',
-          number: '1.',
+          numbers: { de: '1.' },
           type: 'LIST_ITEM',
           children: [content('before', 'b'), table('mid', '| M |'), content('after', 'a')],
         },
@@ -444,33 +434,32 @@ describe('getNumberForStyle', () => {
 describe('changeNodeTypeInDoc', () => {
   test('converts a content node to a heading', () => {
     const d = doc([content('p1', 'x', '5')]);
-    const result = changeNodeTypeInDoc(d, idx(d), 'p1', 'HEADING');
+    const result = changeNodeTypeInDoc(d, idx(d), 'p1', 'HEADING', 'de');
     expect(result).not.toBeNull();
     const node = getNodeAtPath(result!, [0]) as HeadingDocumentNode;
     expect(node.type).toBe('HEADING');
     expect(node.id).toBe('p1');
-    expect(node.number).toBe('5');
+    expect(node.numbers.de).toBe('5');
   });
 
   test('converts a content node to a list with style numbering', () => {
     const d = doc([content('p1', 'x')]);
-    const result = changeNodeTypeInDoc(d, idx(d), 'p1', 'LIST', 'numbered');
+    const result = changeNodeTypeInDoc(d, idx(d), 'p1', 'LIST', 'de', 'numbered');
     expect(result).not.toBeNull();
     const list = getNodeAtPath(result!, [0]) as ListDocumentNode;
     expect(list.type).toBe('LIST');
     expect(list.children[0].type).toBe('LIST_ITEM');
-    expect((list.children[0] as NumberedDocumentNode).number).toBe('1.');
+    expect((list.children[0] as NumberedDocumentNode).numbers.de).toBe('1.');
   });
 
   test('flattens a list to content nodes', () => {
     const list: ListDocumentNode = {
       id: 'list1',
-      number: null,
       type: 'LIST',
       children: [listItem('li1', 'one', '1.'), listItem('li2', 'two', '2.')],
     };
     const d = doc([list]);
-    const result = changeNodeTypeInDoc(d, idx(d), 'list1', 'CONTENT');
+    const result = changeNodeTypeInDoc(d, idx(d), 'list1', 'CONTENT', 'de');
     expect(result).not.toBeNull();
     expect(result!.children.map((c) => c.type)).toEqual(['CONTENT', 'CONTENT']);
     expect(result!.children.map((c) => c.id)).toEqual(['li1', 'li2']);
@@ -479,16 +468,15 @@ describe('changeNodeTypeInDoc', () => {
   test('extracts a list_item to a content node, preserving its number', () => {
     const list: ListDocumentNode = {
       id: 'list1',
-      number: null,
       type: 'LIST',
       children: [listItem('li1', 'one', '1.'), listItem('li2', 'two', '2.')],
     };
     const d = doc([list]);
-    const result = changeNodeTypeInDoc(d, idx(d), 'li1', 'CONTENT');
+    const result = changeNodeTypeInDoc(d, idx(d), 'li1', 'CONTENT', 'de');
     expect(result).not.toBeNull();
     const converted = result!.children.find((c) => c.id === 'li1') as ContentDocumentNode;
     expect(converted.type).toBe('CONTENT');
-    expect(converted.number).toBe('1.');
+    expect(converted.numbers.de).toBe('1.');
   });
 
   test('converts a heading to a footnote, lifting its children as siblings', () => {
@@ -497,7 +485,7 @@ describe('changeNodeTypeInDoc', () => {
       children: [content('c1', 'x'), content('c2', 'y')],
     };
     const d = doc([{ ...heading('top', 'T'), children: [h] }]);
-    const result = changeNodeTypeInDoc(d, idx(d), 'h1', 'FOOTNOTE');
+    const result = changeNodeTypeInDoc(d, idx(d), 'h1', 'FOOTNOTE', 'de');
     expect(result).not.toBeNull();
     const top = result!.children[0] as HeadingDocumentNode;
     expect(top.children.map((c) => c.type)).toEqual(['FOOTNOTE', 'CONTENT', 'CONTENT']);
@@ -507,8 +495,8 @@ describe('changeNodeTypeInDoc', () => {
 
   test('refuses a footnote where the parent takes none (the document root)', () => {
     const d = doc([heading('h1', 'H'), content('c1', 'x')]);
-    expect(changeNodeTypeInDoc(d, idx(d), 'h1', 'FOOTNOTE')).toBeNull();
-    expect(changeNodeTypeInDoc(d, idx(d), 'c1', 'FOOTNOTE')).toBeNull();
+    expect(changeNodeTypeInDoc(d, idx(d), 'h1', 'FOOTNOTE', 'de')).toBeNull();
+    expect(changeNodeTypeInDoc(d, idx(d), 'c1', 'FOOTNOTE', 'de')).toBeNull();
   });
 
   test('a heading turned into content keeps its footnotes and lifts the rest', () => {
@@ -517,7 +505,7 @@ describe('changeNodeTypeInDoc', () => {
       children: [content('c1', 'x'), footnote('f1', 'n'), content('c2', 'y')],
     };
     const d = doc([h]);
-    const result = changeNodeTypeInDoc(d, idx(d), 'h1', 'CONTENT');
+    const result = changeNodeTypeInDoc(d, idx(d), 'h1', 'CONTENT', 'de');
     expect(result!.children.map((c) => c.id)).toEqual(['h1', 'c1', 'c2']);
     expect((result!.children[0] as ContentDocumentNode).children).toEqual([footnote('f1', 'n')]);
     expect(isValidDocument(result)).toBe(true);
@@ -526,7 +514,7 @@ describe('changeNodeTypeInDoc', () => {
   test('content turned into a heading keeps its footnotes', () => {
     const c: ContentDocumentNode = { ...content('c1', 'x'), children: [footnote('f1', 'n')] };
     const d = doc([c]);
-    const result = changeNodeTypeInDoc(d, idx(d), 'c1', 'HEADING');
+    const result = changeNodeTypeInDoc(d, idx(d), 'c1', 'HEADING', 'de');
     expect((result!.children[0] as HeadingDocumentNode).children).toEqual([footnote('f1', 'n')]);
     expect(isValidDocument(result)).toBe(true);
   });
@@ -534,11 +522,11 @@ describe('changeNodeTypeInDoc', () => {
   test('a table turned into content keeps its footnotes and takes the default format', () => {
     const t: TableDocumentNode = { ...table('t1', '| a |'), children: [footnote('f1', 'n')] };
     const d = doc([t]);
-    const result = changeNodeTypeInDoc(d, idx(d), 't1', 'CONTENT');
+    const result = changeNodeTypeInDoc(d, idx(d), 't1', 'CONTENT', 'de');
     expect(result!.children).toEqual([
       {
         id: 't1',
-        number: null,
+        numbers: {},
         type: 'CONTENT',
         format: 'TEXT',
         contents: { de: '| a |' },
@@ -552,13 +540,13 @@ describe('changeNodeTypeInDoc', () => {
     const inner = list('inner', [listItem('li1a', 'nested', 'a.')]);
     const li1: ListItemDocumentNode = {
       id: 'li1',
-      number: '1.',
+      numbers: { de: '1.' },
       type: 'LIST_ITEM',
       children: [content('li1-c', 'x'), inner],
     };
     const d = doc([list('outer', [li1])]);
-    expect(changeNodeTypeInDoc(d, idx(d), 'li1a', 'HEADING')).toBeNull();
-    const asContent = changeNodeTypeInDoc(d, idx(d), 'li1a', 'CONTENT');
+    expect(changeNodeTypeInDoc(d, idx(d), 'li1a', 'HEADING', 'de')).toBeNull();
+    const asContent = changeNodeTypeInDoc(d, idx(d), 'li1a', 'CONTENT', 'de');
     expect(asContent).not.toBeNull();
     expect(isValidDocument(asContent)).toBe(true);
   });
@@ -570,12 +558,12 @@ describe('changeNodeTypeInDoc', () => {
       list('l1', [listItem('a', 'one', '1.'), listItem('b', 'two', '2.')]),
       content('p1', 'three'),
     ]);
-    const result = changeNodeTypeInDoc(d, idx(d), 'p1', 'LIST', 'numbered');
+    const result = changeNodeTypeInDoc(d, idx(d), 'p1', 'LIST', 'de', 'numbered');
     expect(result).not.toBeNull();
     expect(result!.children).toHaveLength(1);
     const merged = result!.children[0] as ListDocumentNode;
     expect(merged.type).toBe('LIST');
-    expect(merged.children.map((c) => (c as NumberedDocumentNode).number)).toEqual([
+    expect(merged.children.map((c) => (c as NumberedDocumentNode).numbers.de)).toEqual([
       '1.',
       '2.',
       '3.',
@@ -584,7 +572,7 @@ describe('changeNodeTypeInDoc', () => {
 
   test('returns null for the root node', () => {
     const d = doc([heading('h1', 'A')]);
-    expect(changeNodeTypeInDoc(d, idx(d), 'root', 'CONTENT')).toBeNull();
+    expect(changeNodeTypeInDoc(d, idx(d), 'root', 'CONTENT', 'de')).toBeNull();
   });
 });
 
@@ -592,7 +580,6 @@ describe('extractAndConvertListItemInDoc', () => {
   test('replaces a single-item list with the converted node', () => {
     const list: ListDocumentNode = {
       id: 'list1',
-      number: null,
       type: 'LIST',
       children: [listItem('li1', 'one', '1.')],
     };
@@ -601,13 +588,16 @@ describe('extractAndConvertListItemInDoc', () => {
     const result = extractAndConvertListItemInDoc(d, [0, 0], item, 'CONTENT');
     expect(result).not.toBeNull();
     expect(result!.children).toHaveLength(1);
-    expect(result!.children[0]).toMatchObject({ id: 'li1', type: 'CONTENT', number: '1.' });
+    expect(result!.children[0]).toMatchObject({
+      id: 'li1',
+      type: 'CONTENT',
+      numbers: { de: '1.' },
+    });
   });
 
   test('inserts the converted first item before the surviving list', () => {
     const list: ListDocumentNode = {
       id: 'list1',
-      number: null,
       type: 'LIST',
       children: [listItem('li1', 'one', '1.'), listItem('li2', 'two', '2.')],
     };
@@ -615,7 +605,11 @@ describe('extractAndConvertListItemInDoc', () => {
     const item = getNodeAtPath(d, [0, 0]) as ListItemDocumentNode;
     const result = extractAndConvertListItemInDoc(d, [0, 0], item, 'HEADING');
     expect(result).not.toBeNull();
-    expect(result!.children[0]).toMatchObject({ id: 'li1', type: 'HEADING', number: '1.' });
+    expect(result!.children[0]).toMatchObject({
+      id: 'li1',
+      type: 'HEADING',
+      numbers: { de: '1.' },
+    });
     expect(result!.children[1].type).toBe('LIST');
     expect((result!.children[1] as ListDocumentNode).children).toHaveLength(1);
   });
@@ -704,6 +698,54 @@ describe('mergeNodesInDoc', () => {
   });
 });
 
+describe('numbers in several languages', () => {
+  const both = { de: '1. Abschnitt', fr: 'Section 1' };
+  const twoTexts = { de: 'Zweck', fr: 'But' };
+  const twoLanguages = { ...content('p1', ''), numbers: both, contents: twoTexts };
+
+  test('a type change carries them all along', () => {
+    const d = doc([twoLanguages]);
+    const result = changeNodeTypeInDoc(d, idx(d), 'p1', 'HEADING', 'de')!;
+    expect(result.children[0]).toMatchObject({ type: 'HEADING', numbers: both });
+  });
+
+  test('a type without a number loses them all', () => {
+    const d = doc([twoLanguages]);
+    const result = changeNodeTypeInDoc(d, idx(d), 'p1', 'TABLE', 'de')!;
+    expect(result.children[0]).not.toHaveProperty('numbers');
+  });
+
+  test('a merge keeps the numbers of the first node', () => {
+    const d = doc([twoLanguages, content('p2', 'x', '2')]);
+    expect(mergeNodesInDoc(['p1', 'p2'], d, idx(d))!.children[0]).toMatchObject({ numbers: both });
+  });
+
+  test('list numbering reaches every language of an item', () => {
+    const bilingual = {
+      ...listItem('li1', ''),
+      numbers: { de: 'x', fr: 'y' },
+      children: [{ ...content('li1-c', ''), contents: twoTexts }],
+    };
+    const d = doc([list('l1', [bilingual, listItem('li2', 'nur deutsch')])]);
+
+    const numbered = changeNodeTypeInDoc(d, idx(d), 'l1', 'LIST', 'de', 'numbered')!;
+    const items = (numbered.children[0] as ListDocumentNode).children;
+    expect(items.map((i) => i.numbers)).toEqual([{ de: '1.', fr: '1.' }, { de: '2.' }]);
+
+    const plain = changeNodeTypeInDoc(d, idx(d), 'l1', 'LIST', 'de', 'unordered')!;
+    expect((plain.children[0] as ListDocumentNode).children[0].numbers).toEqual({});
+  });
+
+  test('text turned into a list item: kept when unordered, generated when numbered', () => {
+    const d = doc([twoLanguages]);
+    const itemOf = (style: 'unordered' | 'numbered') =>
+      (changeNodeTypeInDoc(d, idx(d), 'p1', 'LIST', 'de', style)!.children[0] as ListDocumentNode)
+        .children[0];
+    expect(itemOf('unordered').numbers).toEqual(both);
+    expect(itemOf('numbered').numbers).toEqual({ de: '1.', fr: '1.' });
+  });
+});
+
 describe('changeNodeTypeInDoc — parent-validity guard', () => {
   // A footnote may live under a CONTENT node, but ALLOWED_CHILDREN.CONTENT is ['FOOTNOTE'] only.
   // The in-place conversions replace the node where it stands, so without a parent check they can
@@ -716,22 +758,22 @@ describe('changeNodeTypeInDoc — parent-validity guard', () => {
 
   test('refuses to convert a footnote under a content node to a heading', () => {
     const d = footnoteUnderContent();
-    expect(changeNodeTypeInDoc(d, idx(d), 'f1', 'HEADING')).toBeNull();
+    expect(changeNodeTypeInDoc(d, idx(d), 'f1', 'HEADING', 'de')).toBeNull();
   });
 
   test('refuses to convert it to content, which the parent may not hold either', () => {
     const d = footnoteUnderContent();
-    expect(changeNodeTypeInDoc(d, idx(d), 'f1', 'CONTENT')).toBeNull();
+    expect(changeNodeTypeInDoc(d, idx(d), 'f1', 'CONTENT', 'de')).toBeNull();
   });
 
   test('still allows the same conversion where the parent permits it', () => {
     // Under a HEADING, both HEADING and CONTENT are allowed children.
     const h: HeadingDocumentNode = { ...heading('h1', 'H'), children: [footnote('f1', 'note')] };
     const d = doc([h]);
-    const asHeading = changeNodeTypeInDoc(d, idx(d), 'f1', 'HEADING');
+    const asHeading = changeNodeTypeInDoc(d, idx(d), 'f1', 'HEADING', 'de');
     expect(asHeading).not.toBeNull();
     expect(isValidDocument(asHeading as DocumentRootNode)).toBe(true);
-    expect(changeNodeTypeInDoc(d, idx(d), 'f1', 'CONTENT')).not.toBeNull();
+    expect(changeNodeTypeInDoc(d, idx(d), 'f1', 'CONTENT', 'de')).not.toBeNull();
   });
 
   test('leaves the document valid wherever a conversion is allowed to proceed', () => {
@@ -741,7 +783,7 @@ describe('changeNodeTypeInDoc — parent-validity guard', () => {
       ['h1', 'CONTENT'],
       ['c1', 'FOOTNOTE'],
     ] as const) {
-      const out = changeNodeTypeInDoc(d, idx(d), id, target);
+      const out = changeNodeTypeInDoc(d, idx(d), id, target, 'de');
       if (out) expect(isValidDocument(out)).toBe(true);
     }
   });
@@ -754,11 +796,10 @@ describe('changeNodeTypeInDoc — TABLE', () => {
       children: [footnote('f1', 'n')],
     };
     const d = doc([c]);
-    const result = changeNodeTypeInDoc(d, idx(d), 'p1', 'TABLE')!;
+    const result = changeNodeTypeInDoc(d, idx(d), 'p1', 'TABLE', 'de')!;
     expect(result.children).toEqual([
       {
         id: 'p1',
-        number: null,
         type: 'TABLE',
         format: 'MARKDOWN',
         contents: { de: '| a |' },
@@ -774,7 +815,7 @@ describe('changeNodeTypeInDoc — TABLE', () => {
       children: [footnote('f1', 'n'), content('c1', 'x')],
     };
     const d = doc([h]);
-    const result = changeNodeTypeInDoc(d, idx(d), 'h1', 'TABLE')!;
+    const result = changeNodeTypeInDoc(d, idx(d), 'h1', 'TABLE', 'de')!;
     expect(result.children.map((c) => c.id)).toEqual(['h1', 'c1']);
     expect((result.children[0] as TableDocumentNode).children).toEqual([footnote('f1', 'n')]);
     expect(isValidDocument(result)).toBe(true);
@@ -782,8 +823,8 @@ describe('changeNodeTypeInDoc — TABLE', () => {
 
   test('refuses lists and list items', () => {
     const d = doc([list('l1', [listItem('li1', 'one', '1.')])]);
-    expect(changeNodeTypeInDoc(d, idx(d), 'l1', 'TABLE')).toBeNull();
-    expect(changeNodeTypeInDoc(d, idx(d), 'li1', 'TABLE')).toBeNull();
+    expect(changeNodeTypeInDoc(d, idx(d), 'l1', 'TABLE', 'de')).toBeNull();
+    expect(changeNodeTypeInDoc(d, idx(d), 'li1', 'TABLE', 'de')).toBeNull();
   });
 });
 
@@ -794,11 +835,10 @@ describe('changeNodeTypeInDoc — DEFINITION_LIST', () => {
       children: [footnote('f1', 'n')],
     };
     const d = doc([c]);
-    const result = changeNodeTypeInDoc(d, idx(d), 'p1', 'DEFINITION_LIST')!;
+    const result = changeNodeTypeInDoc(d, idx(d), 'p1', 'DEFINITION_LIST', 'de')!;
     expect(result.children).toEqual([
       {
         id: 'p1',
-        number: null,
         type: 'DEFINITION_LIST',
         format: 'MARKDOWN',
         contents: { de: 'Bund :: Eidgenossenschaft' },
@@ -810,8 +850,8 @@ describe('changeNodeTypeInDoc — DEFINITION_LIST', () => {
 
   test('refuses lists and list items', () => {
     const d = doc([list('l1', [listItem('li1', 'one', '1.')])]);
-    expect(changeNodeTypeInDoc(d, idx(d), 'l1', 'DEFINITION_LIST')).toBeNull();
-    expect(changeNodeTypeInDoc(d, idx(d), 'li1', 'DEFINITION_LIST')).toBeNull();
+    expect(changeNodeTypeInDoc(d, idx(d), 'l1', 'DEFINITION_LIST', 'de')).toBeNull();
+    expect(changeNodeTypeInDoc(d, idx(d), 'li1', 'DEFINITION_LIST', 'de')).toBeNull();
   });
 });
 
@@ -822,11 +862,10 @@ describe('changeNodeTypeInDoc — READONLY', () => {
       format: 'MARKDOWN_MINIMAL',
     };
     const d = doc([c]);
-    const result = changeNodeTypeInDoc(d, idx(d), 'p1', 'READONLY')!;
+    const result = changeNodeTypeInDoc(d, idx(d), 'p1', 'READONLY', 'de')!;
     expect(result.children).toEqual([
       {
         id: 'p1',
-        number: null,
         type: 'READONLY',
         format: 'MARKDOWN_MINIMAL',
         contents: { de: 'Siehe *auch* Art. 3' },
@@ -838,7 +877,7 @@ describe('changeNodeTypeInDoc — READONLY', () => {
   test('a read-only block is a leaf: footnotes are lifted where the parent takes them', () => {
     const c: ContentDocumentNode = { ...content('p1', 'x'), children: [footnote('f1', 'n')] };
     const underHeading = doc([{ ...heading('h1', 'H'), children: [c] }]);
-    const result = changeNodeTypeInDoc(underHeading, idx(underHeading), 'p1', 'READONLY')!;
+    const result = changeNodeTypeInDoc(underHeading, idx(underHeading), 'p1', 'READONLY', 'de')!;
     expect((result.children[0] as HeadingDocumentNode).children.map((n) => n.type)).toEqual([
       'READONLY',
       'FOOTNOTE',
@@ -847,23 +886,22 @@ describe('changeNodeTypeInDoc — READONLY', () => {
 
     // the document root takes no footnote, so there the change is refused
     const atRoot = doc([c]);
-    expect(changeNodeTypeInDoc(atRoot, idx(atRoot), 'p1', 'READONLY')).toBeNull();
+    expect(changeNodeTypeInDoc(atRoot, idx(atRoot), 'p1', 'READONLY', 'de')).toBeNull();
   });
 
   test('a read-only block becomes a paragraph, its full Markdown reduced to what a paragraph takes', () => {
     const d = doc([
       {
         id: 'r1',
-        number: null,
         type: 'READONLY',
         format: 'MARKDOWN',
         contents: { de: 'Siehe auch: [Frage](https://x.ch)' },
       },
     ]);
-    const result = changeNodeTypeInDoc(d, idx(d), 'r1', 'CONTENT')!;
+    const result = changeNodeTypeInDoc(d, idx(d), 'r1', 'CONTENT', 'de')!;
     expect(result.children[0]).toEqual({
       id: 'r1',
-      number: null,
+      numbers: {},
       type: 'CONTENT',
       format: 'TEXT',
       contents: { de: 'Siehe auch: [Frage](https://x.ch)' },
@@ -875,9 +913,9 @@ describe('changeNodeTypeInDoc — READONLY', () => {
   test('is refused for a list item and for a block that already is one', () => {
     const d = doc([
       list('l1', [listItem('li1', 'x', 'a.')]),
-      { id: 'r1', number: null, type: 'READONLY', format: 'TEXT', contents: { de: 'x' } },
+      { id: 'r1', type: 'READONLY', format: 'TEXT', contents: { de: 'x' } },
     ]);
-    expect(changeNodeTypeInDoc(d, idx(d), 'li1', 'READONLY')).toBeNull();
-    expect(changeNodeTypeInDoc(d, idx(d), 'r1', 'READONLY')).toBeNull();
+    expect(changeNodeTypeInDoc(d, idx(d), 'li1', 'READONLY', 'de')).toBeNull();
+    expect(changeNodeTypeInDoc(d, idx(d), 'r1', 'READONLY', 'de')).toBeNull();
   });
 });

@@ -140,7 +140,7 @@ describe('mergeAdjacentListsTransform', () => {
       // across a page, these adjacent sub-lists must also merge.
       const outerListItem: ListItemDocumentNode = {
         id: 'outer-item',
-        number: '1.',
+        numbers: { de: '1.' },
         type: 'LIST_ITEM',
         children: [
           content('Outer item'),
@@ -151,7 +151,6 @@ describe('mergeAdjacentListsTransform', () => {
       const input = createDoc([
         {
           id: 'outer-list',
-          number: null,
           type: 'LIST',
           children: [outerListItem],
         },
@@ -201,7 +200,7 @@ describe('mergeAdjacentListsTransform', () => {
       const result = mergeAdjacentListsTransform(input, 'de');
 
       const merged = result.children[0] as ListDocumentNode;
-      const numbers = merged.children.map((c) => (c as NumberedDocumentNode).number);
+      const numbers = merged.children.map((c) => (c as NumberedDocumentNode).numbers.de);
       expect(numbers).toEqual(['a)', 'b)', 'c)', 'd)', 'a)', 'b)', 'c)']);
     });
 
@@ -221,11 +220,11 @@ describe('mergeAdjacentListsTransform', () => {
       const result = mergeAdjacentListsTransform(input, 'de');
 
       const merged = result.children[0] as ListDocumentNode;
-      const numbers = merged.children.map((c) => (c as NumberedDocumentNode).number);
+      const numbers = merged.children.map((c) => (c as NumberedDocumentNode).numbers.de);
       expect(numbers).toEqual(['1.', '2.', '3.', '1.', '2.']);
     });
 
-    it('preserves null markers for unordered lists', () => {
+    it('preserves missing markers for unordered lists', () => {
       const input = createDoc([
         list([
           { number: null, content: 'A' },
@@ -237,8 +236,8 @@ describe('mergeAdjacentListsTransform', () => {
       const result = mergeAdjacentListsTransform(input, 'de');
 
       const merged = result.children[0] as ListDocumentNode;
-      const numbers = merged.children.map((c) => (c as NumberedDocumentNode).number);
-      expect(numbers).toEqual([null, null, null]);
+      const numbers = merged.children.map((c) => (c as NumberedDocumentNode).numbers.de);
+      expect(numbers).toEqual([undefined, undefined, undefined]);
     });
   });
 
@@ -253,7 +252,10 @@ describe('mergeAdjacentListsTransform', () => {
       const merged = result.children[0] as ListDocumentNode;
       expect(merged.children).toHaveLength(2);
       // position-derived numbers are preserved as-is (no renumbering)
-      expect(merged.children.map((c) => (c as NumberedDocumentNode).number)).toEqual(['1.', '1.']);
+      expect(merged.children.map((c) => (c as NumberedDocumentNode).numbers.de)).toEqual([
+        '1.',
+        '1.',
+      ]);
     });
 
     it('issue #67 scenario: merge runs before dedup so <sup> Absatznummern numbering is continuous', () => {
@@ -272,7 +274,7 @@ describe('mergeAdjacentListsTransform', () => {
 
       expect(tree.children).toHaveLength(3);
       expect(tree.children.every((c) => c.type === 'CONTENT')).toBe(true);
-      expect(tree.children.map((c) => (c as NumberedDocumentNode).number)).toEqual([
+      expect(tree.children.map((c) => (c as NumberedDocumentNode).numbers.de)).toEqual([
         '^1^',
         '^2^',
         '^3^',
@@ -288,7 +290,10 @@ describe('mergeAdjacentListsTransform', () => {
       const merged = tree.children[0] as ListDocumentNode;
       expect(merged.children).toHaveLength(2);
       // Explicit list-style-type markers preserved exactly — restart kept.
-      expect(merged.children.map((c) => (c as NumberedDocumentNode).number)).toEqual(['a)', 'a)']);
+      expect(merged.children.map((c) => (c as NumberedDocumentNode).numbers.de)).toEqual([
+        'a)',
+        'a)',
+      ]);
     });
   });
 });

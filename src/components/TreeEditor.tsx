@@ -6,6 +6,7 @@ import { useInlineMarks } from '../hooks/useInlineMarks';
 import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts';
 import type { TreeEditorHandle } from '../hooks/useTreeEditor';
 import type { Language, NodeFormat } from '../types/document';
+import { numberIn } from '../utils/numbers';
 import { MOD } from '../utils/platform';
 import { FloatingToolbar } from './FloatingToolbar';
 import { RecursiveTreeNode } from './RecursiveTreeNode';
@@ -86,24 +87,23 @@ export function TreeEditor({ editor, language, onScrollToNode }: TreeEditorProps
     if (nodeType === 'TABLE') return 'TABLE';
     if (nodeType === 'DEFINITION_LIST') return 'DEFINITION_LIST';
     if (nodeType === 'READONLY') return 'READONLY';
-    if (nodeType === 'LIST_ITEM') {
+    if (flatNode.node.type === 'LIST_ITEM') {
       // Check parent list style via the node's number format
-      const num = flatNode.node.number;
+      const num = numberIn(flatNode.node.numbers, language);
       if (num === null || num === '•') return 'ul';
       if (/^[a-z]\.?$/i.test(num)) return 'abc';
       return 'ol';
     }
-    if (nodeType === 'LIST') {
+    if (flatNode.node.type === 'LIST') {
       // For list containers, check first child's number format
-      const listNode = flatNode.node as { children?: { number?: string | null }[] };
-      const firstChild = listNode.children?.[0];
-      const num = firstChild?.number;
-      if (num === null || num === undefined || num === '•') return 'ul';
+      const firstChild = flatNode.node.children[0];
+      const num = firstChild ? numberIn(firstChild.numbers, language) : null;
+      if (num === null || num === '•') return 'ul';
       if (/^[a-z]\.?$/i.test(num)) return 'abc';
       return 'ol';
     }
     return null;
-  }, [selectedCount, selectedIds, flattenedNodes]);
+  }, [selectedCount, selectedIds, flattenedNodes, language]);
 
   // True when the current selection qualifies for the merge operation.
   // canMergeIds is order-independent (it sorts indices internally for the

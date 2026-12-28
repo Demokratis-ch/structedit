@@ -20,7 +20,7 @@ describe('HeadingNode', () => {
   test('maps depth to the matching heading level', () => {
     const node: HeadingDocumentNode = {
       id: 'h',
-      number: null,
+      numbers: {},
       type: 'HEADING',
       format: 'TEXT',
       contents: { de: 'Sub Heading' },
@@ -34,7 +34,7 @@ describe('HeadingNode', () => {
   test('caps the heading level at h4 for depths beyond 4', () => {
     const node: HeadingDocumentNode = {
       id: 'h',
-      number: null,
+      numbers: {},
       type: 'HEADING',
       format: 'TEXT',
       contents: { de: 'Deep Heading' },
@@ -48,7 +48,7 @@ describe('HeadingNode', () => {
   test('renders the number before the heading text', () => {
     const node: HeadingDocumentNode = {
       id: 'h',
-      number: 'Art. 1',
+      numbers: { de: 'Art. 1' },
       type: 'HEADING',
       format: 'TEXT',
       contents: { de: 'Gegenstand' },
@@ -64,14 +64,14 @@ describe('HeadingNode', () => {
   test('renders nested child nodes', () => {
     const node: HeadingDocumentNode = {
       id: 'h',
-      number: null,
+      numbers: {},
       type: 'HEADING',
       format: 'TEXT',
       contents: { de: 'Title' },
       children: [
         {
           id: 'c1',
-          number: null,
+          numbers: {},
           type: 'CONTENT',
           format: 'TEXT',
           contents: { de: 'Body paragraph.' },
@@ -87,14 +87,14 @@ describe('HeadingNode', () => {
   test('renders footnote children inside a details element', () => {
     const node: HeadingDocumentNode = {
       id: 'h',
-      number: null,
+      numbers: {},
       type: 'HEADING',
       format: 'TEXT',
       contents: { de: 'Title' },
       children: [
         {
           id: 'fn1',
-          number: '1',
+          numbers: { de: '1' },
           type: 'FOOTNOTE',
           format: 'TEXT',
           contents: { de: 'Heading footnote.' },
@@ -112,7 +112,7 @@ describe('ContentNode', () => {
   test('renders inline-format text inside a paragraph', () => {
     const node: ContentDocumentNode = {
       id: 'c',
-      number: null,
+      numbers: {},
       type: 'CONTENT',
       format: 'TEXT',
       contents: { de: 'A plain paragraph.' },
@@ -127,7 +127,7 @@ describe('ContentNode', () => {
   test('renders MARKDOWN (block) content in a block wrapper, not a paragraph', () => {
     const node: ContentDocumentNode = {
       id: 'c',
-      number: null,
+      numbers: {},
       type: 'CONTENT',
       format: 'MARKDOWN',
       contents: { de: '- alpha\n- beta' },
@@ -143,14 +143,14 @@ describe('ContentNode', () => {
   test('renders footnote children inside a details element', () => {
     const node: ContentDocumentNode = {
       id: 'c',
-      number: null,
+      numbers: {},
       type: 'CONTENT',
       format: 'TEXT',
       contents: { de: 'Body.' },
       children: [
         {
           id: 'fn1',
-          number: '1',
+          numbers: { de: '1' },
           type: 'FOOTNOTE',
           format: 'TEXT',
           contents: { de: 'Content footnote.' },
@@ -168,17 +168,16 @@ describe('ListNode', () => {
   test('renders each list-item child', () => {
     const node: ListDocumentNode = {
       id: 'l',
-      number: null,
       type: 'LIST',
       children: [
         {
           id: 'li1',
-          number: 'a)',
+          numbers: { de: 'a)' },
           type: 'LIST_ITEM',
           children: [
             {
               id: 'c1',
-              number: null,
+              numbers: {},
               type: 'CONTENT',
               format: 'TEXT',
               contents: { de: 'First item.' },
@@ -188,12 +187,12 @@ describe('ListNode', () => {
         },
         {
           id: 'li2',
-          number: 'b)',
+          numbers: { de: 'b)' },
           type: 'LIST_ITEM',
           children: [
             {
               id: 'c2',
-              number: null,
+              numbers: {},
               type: 'CONTENT',
               format: 'TEXT',
               contents: { de: 'Second item.' },
@@ -216,12 +215,12 @@ describe('ListItemNode', () => {
     extraChildren: ListItemDocumentNode['children'] = []
   ): ListItemDocumentNode => ({
     id: 'li',
-    number,
+    numbers: number ? { de: number } : {},
     type: 'LIST_ITEM',
     children: [
       {
         id: 'c1',
-        number: null,
+        numbers: {},
         type: 'CONTENT',
         format: 'TEXT',
         contents: { de: 'Item body.' },
@@ -238,6 +237,13 @@ describe('ListItemNode', () => {
     expect(marker.parentElement).toBe(body.parentElement);
   });
 
+  test('shows no number of another language', () => {
+    const node = { ...itemWith(null), numbers: { fr: 'a)' } };
+    render(<ListItemNode node={node} language="de" headingDepth={1} />);
+    expect(screen.queryByText('a)')).not.toBeInTheDocument();
+    expect(screen.getByText('•')).toBeInTheDocument();
+  });
+
   test('renders a bullet when the item has no number', () => {
     render(<ListItemNode node={itemWith(null)} language="de" headingDepth={1} />);
     const bullet = screen.getByText('•');
@@ -249,7 +255,7 @@ describe('ListItemNode', () => {
     const node = itemWith('1.', [
       {
         id: 'c2',
-        number: null,
+        numbers: {},
         type: 'CONTENT',
         format: 'TEXT',
         contents: { de: 'Second paragraph.' },
@@ -266,12 +272,17 @@ describe('ListItemNode', () => {
 test('PreviewNode renders a table, horizontally scrollable, followed by its footnotes', () => {
   const node: TableDocumentNode = {
     id: 't',
-    number: null,
     type: 'TABLE',
     format: 'MARKDOWN',
     contents: { de: '| a | b |\n| - | - |\n| 1 | 2 |' },
     children: [
-      { id: 'f', number: '1', type: 'FOOTNOTE', format: 'TEXT', contents: { de: 'Table note.' } },
+      {
+        id: 'f',
+        numbers: { de: '1' },
+        type: 'FOOTNOTE',
+        format: 'TEXT',
+        contents: { de: 'Table note.' },
+      },
     ],
   };
   const { container } = render(<PreviewNode node={node} language="de" headingDepth={1} />);
@@ -282,7 +293,6 @@ test('PreviewNode renders a table, horizontally scrollable, followed by its foot
 test('PreviewNode renders a definition list', () => {
   const node: DefinitionListDocumentNode = {
     id: 'd',
-    number: null,
     type: 'DEFINITION_LIST',
     format: 'MARKDOWN',
     contents: { de: 'Bund :: Eidgenossenschaft' },
@@ -297,7 +307,6 @@ test('PreviewNode renders a read-only block in its format, without a number', ()
     <PreviewNode
       node={{
         id: 'r',
-        number: null,
         type: 'READONLY',
         format: 'MARKDOWN',
         contents: { de: 'Siehe auch: [Frage zum Thema](https://example.com/q)' },

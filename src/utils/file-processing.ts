@@ -7,6 +7,7 @@ import {
 } from '../types/document';
 import type { StoredEntrySource } from './document-storage';
 import { generateId, parseHtmlLegalToTree, stripFileExtension } from './document-utils';
+import { upgradeNumbers } from './numbers';
 
 export interface ProcessedDocument {
   doc: DocumentRootNode;
@@ -47,7 +48,7 @@ export function createPlainTextDocument(text: string): DocumentRootNode {
       lines.length > 0
         ? lines.map((line) => ({
             id: generateId(),
-            number: null,
+            numbers: {},
             type: 'CONTENT' as const,
             format: 'TEXT' as const,
             contents: { de: line.trim() },
@@ -56,7 +57,7 @@ export function createPlainTextDocument(text: string): DocumentRootNode {
         : [
             {
               id: generateId(),
-              number: null,
+              numbers: {},
               type: 'CONTENT' as const,
               format: 'TEXT' as const,
               contents: { de: '' },
@@ -190,6 +191,12 @@ export class InvalidDocTreeError extends Error {
   }
 }
 
+const upgradeV1Envelope = (envelope: Record<string, unknown>): Record<string, unknown> => ({
+  ...envelope,
+  DocTreeVersion: DOC_TREE_VERSION,
+  document: upgradeNumbers(envelope.document),
+});
+
 export function processJsonEnvelopeString(
   raw: string,
   options: { name: string; originalFilename: string | null }
@@ -201,15 +208,17 @@ export function processJsonEnvelopeString(
     throw new Error(`"${options.name}" is not valid JSON.`);
   }
 
-  // A present-but-mismatched *numeric* version gets a targeted message rather than the
+  // v1 is upgraded. Another *numeric* version gets a targeted message rather than the
   // generic "not a valid document" below (which `isValidDocTreeEnvelope` would also reject
   // on). A non-numeric DocTreeVersion is malformed, not a real version, so it intentionally
   // falls through to the generic envelope error.
   const version = (parsed as { DocTreeVersion?: unknown } | null)?.DocTreeVersion;
-  if (typeof version === 'number' && version !== DOC_TREE_VERSION) {
+  if (version === 1) {
+    parsed = upgradeV1Envelope(parsed as Record<string, unknown>);
+  } else if (typeof version === 'number' && version !== DOC_TREE_VERSION) {
     throw new Error(
       `"${options.name}" was created by an incompatible version of StructEdit ` +
-        `(DocTree v${version}; this version reads v${DOC_TREE_VERSION}).`
+        `(DocTree v${version}; this version reads v1 and v${DOC_TREE_VERSION}).`
     );
   }
 

@@ -27,6 +27,7 @@ import {
   isValidNode,
   type ListDocumentNode,
   type ListItemDocumentNode,
+  type LocalizedText,
   type NodeFormat,
   type NumberedDocumentNode,
   type ParentDocumentNode,
@@ -54,17 +55,18 @@ type _TypeAssertions = [
   Expect<Equal<ContentDocumentNode['type'], 'CONTENT'>>,
   Expect<Equal<FootnoteDocumentNode['type'], 'FOOTNOTE'>>,
   Expect<Equal<ImageDocumentNode['type'], 'IMAGE'>>,
-  // The document root has no `number`; every other node type does.
-  Expect<Equal<HasKey<DocumentRootNode, 'number'>, false>>,
-  Expect<Equal<HasKey<ListDocumentNode, 'number'>, true>>,
-  Expect<Equal<HasKey<HeadingDocumentNode, 'number'>, true>>,
-  Expect<Equal<HasKey<FootnoteDocumentNode, 'number'>, true>>,
-  // On the types without a number the field is always null.
-  Expect<Equal<ListDocumentNode['number'], null>>,
-  Expect<Equal<TableDocumentNode['number'], null>>,
-  Expect<Equal<DefinitionListDocumentNode['number'], null>>,
-  Expect<Equal<ImageDocumentNode['number'], null>>,
-  Expect<Equal<ContentGroupDocumentNode['number'], string | null>>,
+  // Numbers are keyed by language, on exactly the types that have a number.
+  Expect<Equal<ContentGroupDocumentNode['numbers'], LocalizedText>>,
+  Expect<
+    Equal<
+      NumberedDocumentNode,
+      | HeadingDocumentNode
+      | ContentDocumentNode
+      | ContentGroupDocumentNode
+      | ListItemDocumentNode
+      | FootnoteDocumentNode
+    >
+  >,
   // A content group has no text of its own.
   Expect<Equal<HasKey<ContentGroupDocumentNode, 'contents'>, false>>,
   Expect<Equal<HasKey<ContentGroupDocumentNode, 'format'>, false>>,
@@ -85,9 +87,6 @@ type _TypeAssertions = [
       | ContentGroupDocumentNode
     >
   >,
-  // `NumberedDocumentNode` is exactly the non-root nodes, and every one carries a `number`.
-  Expect<Equal<HasKey<NumberedDocumentNode, 'number'>, true>>,
-  Expect<Equal<Extract<NumberedDocumentNode, DocumentRootNode>, never>>,
   // Each `children` field is typed to its exact allowed child union (issue #114): the parent→child
   // rules `ALLOWED_CHILDREN`/`canBeChildOf` enforce at runtime are now also encoded in the types.
   Expect<Equal<ListDocumentNode['children'], ListItemDocumentNode[]>>,
@@ -133,7 +132,6 @@ type _TypeAssertions = [
       FootnoteDocumentNode | ImageDocumentNode | ReadonlyDocumentNode
     >
   >,
-  Expect<Equal<ReadonlyDocumentNode['number'], null>>,
 ];
 
 describe('Document validation', () => {
@@ -146,7 +144,7 @@ describe('Document validation', () => {
       expect(
         isValidNode({
           id: '1',
-          number: null,
+          numbers: {},
           type: 'HEADING',
           contents: { en: 'Title' },
           children: [],
@@ -159,7 +157,6 @@ describe('Document validation', () => {
       expect(
         isValidNode({
           id: '1',
-          number: null,
           type: 'heading',
           contents: { en: 'Title' },
           children: [],
@@ -182,7 +179,6 @@ describe('Document validation', () => {
       expect(
         isValidDocument({
           id: '1',
-          number: null,
           type: 'document',
           children: [],
         })
@@ -197,17 +193,16 @@ describe('Document validation', () => {
           children: [
             {
               id: '2',
-              number: null,
               type: 'LIST',
               children: [
                 {
                   id: '3',
-                  number: '1.',
+                  numbers: { de: '1.' },
                   type: 'LIST_ITEM',
                   children: [
                     {
                       id: '4',
-                      number: null,
+                      numbers: {},
                       type: 'CONTENT',
                       contents: { en: 'Item' },
                       children: [],
@@ -227,7 +222,7 @@ describe('Document validation', () => {
     expect(
       isValidNode({
         id: '1',
-        number: null,
+        numbers: {},
         type: 'CONTENT',
         contents: { en: 'Hello' },
         children: [],
@@ -240,7 +235,6 @@ describe('Document validation', () => {
     expect(
       isValidNode({
         id: '1',
-        number: null,
         type: 'invalid',
         contents: {},
       })
@@ -253,8 +247,8 @@ describe('Document validation', () => {
         id: '1',
         type: 'DOCUMENT',
         children: [
-          { id: '2', number: null, type: 'CONTENT', contents: { en: 'A' }, children: [] },
-          { id: '2', number: null, type: 'CONTENT', contents: { en: 'B' }, children: [] },
+          { id: '2', numbers: {}, type: 'CONTENT', contents: { en: 'A' }, children: [] },
+          { id: '2', numbers: {}, type: 'CONTENT', contents: { en: 'B' }, children: [] },
         ],
       })
     ).toBe(false);
@@ -268,10 +262,10 @@ describe('Document validation', () => {
         children: [
           {
             id: '2',
-            number: null,
+            numbers: {},
             type: 'LIST_ITEM',
             children: [
-              { id: '3', number: null, type: 'CONTENT', contents: { en: 'Item' }, children: [] },
+              { id: '3', numbers: {}, type: 'CONTENT', contents: { en: 'Item' }, children: [] },
             ],
           },
         ],
@@ -287,17 +281,16 @@ describe('Document validation', () => {
         children: [
           {
             id: '2',
-            number: null,
             type: 'LIST',
             children: [
               {
                 id: '3',
-                number: '1.',
+                numbers: { de: '1.' },
                 type: 'LIST_ITEM',
                 children: [
                   {
                     id: '4',
-                    number: null,
+                    numbers: {},
                     type: 'CONTENT',
                     contents: { en: 'Item' },
                     children: [],
@@ -320,9 +313,10 @@ describe('Document validation', () => {
         children: [
           {
             id: '2',
-            number: null,
             type: 'LIST',
-            children: [{ id: '3', number: '1.', type: 'LIST_ITEM', contents: { en: 'Item' } }],
+            children: [
+              { id: '3', numbers: { en: '1.' }, type: 'LIST_ITEM', contents: { en: 'Item' } },
+            ],
           },
         ],
       })
@@ -344,7 +338,6 @@ describe('Document validation', () => {
     expect(
       isValidNode({
         id: '1',
-        number: null,
         type: 'IMAGE',
         contents: { en: 'image.png' },
         children: [],
@@ -356,7 +349,7 @@ describe('Document validation', () => {
     expect(
       isValidNode({
         id: '1',
-        number: null,
+        numbers: {},
         type: 'CONTENT',
         contents: { xyz: 'Invalid language' },
       })
@@ -367,7 +360,7 @@ describe('Document validation', () => {
     expect(
       isValidNode({
         id: '1',
-        number: 'i.',
+        numbers: { en: 'i.' },
         type: 'FOOTNOTE',
         contents: { en: 'This is a footnote.' },
         format: 'TEXT',
@@ -379,9 +372,9 @@ describe('Document validation', () => {
     expect(
       isValidNode({
         id: '1',
-        number: 'i.',
+        numbers: { de: 'i.' },
         type: 'FOOTNOTE',
-        children: [{ id: '2', number: null, type: 'CONTENT', contents: { en: 'Text' } }],
+        children: [{ id: '2', numbers: {}, type: 'CONTENT', contents: { en: 'Text' } }],
       })
     ).toBe(false);
   });
@@ -396,13 +389,11 @@ describe('DOCUMENT number-field rules (issue #104)', () => {
     expect(isValidDocument({ id: '1', number: 'X', type: 'DOCUMENT', children: [] })).toBe(false);
   });
 
-  it('still accepts a legacy DOCUMENT root with number: null', () => {
-    // Persisted documents created before the field was removed still carry `number: null`.
-    expect(isValidDocument({ id: '1', number: null, type: 'DOCUMENT', children: [] })).toBe(true);
+  it('rejects a DOCUMENT root carrying numbers', () => {
+    expect(isValidDocument({ id: '1', numbers: {}, type: 'DOCUMENT', children: [] })).toBe(false);
   });
 
-  it('still rejects a non-DOCUMENT node that omits the number field', () => {
-    // Guards against an over-broad loosening: only the document root may drop number.
+  it('rejects a CONTENT node that omits the numbers field', () => {
     expect(
       isValidNode({
         id: '1',
@@ -552,12 +543,11 @@ describe('Document validation - parent-child rules', () => {
         children: [
           {
             id: '2',
-            number: null,
             type: 'LIST',
             children: [
               {
                 id: '3',
-                number: null,
+                numbers: {},
                 type: 'CONTENT',
                 contents: { en: 'Invalid!' },
                 children: [],
@@ -577,10 +567,15 @@ describe('Document validation - parent-child rules', () => {
         children: [
           {
             id: '2',
-            number: null,
             type: 'LIST',
             children: [
-              { id: '3', number: '1', type: 'HEADING', contents: { en: 'Invalid!' }, children: [] },
+              {
+                id: '3',
+                numbers: { en: '1' },
+                type: 'HEADING',
+                contents: { en: 'Invalid!' },
+                children: [],
+              },
             ],
           },
         ],
@@ -596,22 +591,20 @@ describe('Document validation - parent-child rules', () => {
         children: [
           {
             id: '2',
-            number: null,
             type: 'LIST',
             children: [
               {
                 id: '3',
-                number: null,
                 type: 'LIST',
                 children: [
                   {
                     id: '4',
-                    number: '1.',
+                    numbers: { de: '1.' },
                     type: 'LIST_ITEM',
                     children: [
                       {
                         id: '5',
-                        number: null,
+                        numbers: {},
                         type: 'CONTENT',
                         contents: { en: 'Item' },
                         children: [],
@@ -635,9 +628,10 @@ describe('Document validation - parent-child rules', () => {
         children: [
           {
             id: '2',
-            number: null,
             type: 'LIST',
-            children: [{ id: '3', number: 'i.', type: 'FOOTNOTE', contents: { en: 'Invalid' } }],
+            children: [
+              { id: '3', numbers: { en: 'i.' }, type: 'FOOTNOTE', contents: { en: 'Invalid' } },
+            ],
           },
         ],
       })
@@ -652,9 +646,8 @@ describe('Document validation - parent-child rules', () => {
         children: [
           {
             id: '2',
-            number: null,
             type: 'LIST',
-            children: [{ id: '3', number: null, type: 'IMAGE', contents: { en: 'image.png' } }],
+            children: [{ id: '3', type: 'IMAGE', contents: { en: 'image.png' } }],
           },
         ],
       })
@@ -669,17 +662,16 @@ describe('Document validation - parent-child rules', () => {
         children: [
           {
             id: '2',
-            number: null,
             type: 'LIST',
             children: [
               {
                 id: '3',
-                number: '1.',
+                numbers: { de: '1.' },
                 type: 'LIST_ITEM',
                 children: [
                   {
                     id: '4',
-                    number: null,
+                    numbers: {},
                     type: 'CONTENT',
                     contents: { en: 'Item' },
                     children: [],
@@ -687,17 +679,16 @@ describe('Document validation - parent-child rules', () => {
                   },
                   {
                     id: '5',
-                    number: null,
                     type: 'LIST',
                     children: [
                       {
                         id: '6',
-                        number: 'a.',
+                        numbers: { de: 'a.' },
                         type: 'LIST_ITEM',
                         children: [
                           {
                             id: '7',
-                            number: null,
+                            numbers: {},
                             type: 'CONTENT',
                             contents: { en: 'Nested' },
                             children: [],
@@ -724,14 +715,14 @@ describe('Document validation - parent-child rules', () => {
         children: [
           {
             id: '2',
-            number: '1',
+            numbers: { en: '1' },
             type: 'HEADING',
             contents: { en: 'Title' },
             format: 'TEXT',
             children: [
               {
                 id: '3',
-                number: 'i.',
+                numbers: { en: 'i.' },
                 type: 'FOOTNOTE',
                 contents: { en: 'Note' },
                 format: 'TEXT',
@@ -751,17 +742,15 @@ describe('Document validation - parent-child rules', () => {
         children: [
           {
             id: '2',
-            number: null,
             type: 'LIST',
             children: [
               {
                 id: '3',
-                number: '1.',
+                numbers: { de: '1.' },
                 type: 'LIST_ITEM',
                 children: [
                   {
                     id: '4',
-                    number: null,
                     type: 'IMAGE',
                     contents: { en: 'image.png' },
                     format: 'TEXT',
@@ -781,7 +770,7 @@ describe('Content node as hybrid type (with footnote children)', () => {
     expect(
       isValidNode({
         id: '1',
-        number: null,
+        numbers: {},
         type: 'CONTENT',
         contents: { en: 'Hello' },
         children: [],
@@ -794,14 +783,14 @@ describe('Content node as hybrid type (with footnote children)', () => {
     expect(
       isValidNode({
         id: '1',
-        number: null,
+        numbers: {},
         type: 'CONTENT',
         contents: { en: 'Text with footnote' },
         format: 'TEXT',
         children: [
           {
             id: '2',
-            number: 'i.',
+            numbers: { en: 'i.' },
             type: 'FOOTNOTE',
             contents: { en: 'Footnote text' },
             format: 'TEXT',
@@ -815,13 +804,25 @@ describe('Content node as hybrid type (with footnote children)', () => {
     expect(
       isValidNode({
         id: '1',
-        number: null,
+        numbers: {},
         type: 'CONTENT',
         contents: { en: 'Text' },
         format: 'TEXT',
         children: [
-          { id: '2', number: 'i.', type: 'FOOTNOTE', contents: { en: 'First' }, format: 'TEXT' },
-          { id: '3', number: 'ii.', type: 'FOOTNOTE', contents: { en: 'Second' }, format: 'TEXT' },
+          {
+            id: '2',
+            numbers: { en: 'i.' },
+            type: 'FOOTNOTE',
+            contents: { en: 'First' },
+            format: 'TEXT',
+          },
+          {
+            id: '3',
+            numbers: { en: 'ii.' },
+            type: 'FOOTNOTE',
+            contents: { en: 'Second' },
+            format: 'TEXT',
+          },
         ],
       })
     ).toBe(true);
@@ -831,7 +832,7 @@ describe('Content node as hybrid type (with footnote children)', () => {
     expect(
       isValidNode({
         id: '1',
-        number: null,
+        numbers: {},
         type: 'CONTENT',
         contents: { en: 'Hello' },
       })
@@ -842,11 +843,17 @@ describe('Content node as hybrid type (with footnote children)', () => {
     expect(
       isValidNode({
         id: '1',
-        number: null,
+        numbers: {},
         type: 'CONTENT',
         contents: { en: 'Text' },
         children: [
-          { id: '2', number: '1', type: 'HEADING', contents: { en: 'Heading' }, children: [] },
+          {
+            id: '2',
+            numbers: { en: '1' },
+            type: 'HEADING',
+            contents: { en: 'Heading' },
+            children: [],
+          },
         ],
       })
     ).toBe(false);
@@ -856,11 +863,11 @@ describe('Content node as hybrid type (with footnote children)', () => {
     expect(
       isValidNode({
         id: '1',
-        number: null,
+        numbers: {},
         type: 'CONTENT',
         contents: { en: 'Text' },
         children: [
-          { id: '2', number: null, type: 'CONTENT', contents: { en: 'Nested' }, children: [] },
+          { id: '2', numbers: {}, type: 'CONTENT', contents: { en: 'Nested' }, children: [] },
         ],
       })
     ).toBe(false);
@@ -870,10 +877,10 @@ describe('Content node as hybrid type (with footnote children)', () => {
     expect(
       isValidNode({
         id: '1',
-        number: null,
+        numbers: {},
         type: 'CONTENT',
         contents: { en: 'Text' },
-        children: [{ id: '2', number: null, type: 'LIST', children: [] }],
+        children: [{ id: '2', type: 'LIST', children: [] }],
       })
     ).toBe(false);
   });
@@ -882,10 +889,10 @@ describe('Content node as hybrid type (with footnote children)', () => {
     expect(
       isValidNode({
         id: '1',
-        number: null,
+        numbers: {},
         type: 'CONTENT',
         contents: { en: 'Text' },
-        children: [{ id: '2', number: null, type: 'IMAGE', contents: { en: 'img.png' } }],
+        children: [{ id: '2', type: 'IMAGE', contents: { en: 'img.png' } }],
       })
     ).toBe(false);
   });
@@ -894,10 +901,10 @@ describe('Content node as hybrid type (with footnote children)', () => {
     expect(
       isValidNode({
         id: '1',
-        number: null,
+        numbers: {},
         type: 'CONTENT',
         contents: { en: 'Text' },
-        children: [{ id: '2', number: null, type: 'LIST_ITEM', children: [] }],
+        children: [{ id: '2', numbers: {}, type: 'LIST_ITEM', children: [] }],
       })
     ).toBe(false);
   });
@@ -906,7 +913,7 @@ describe('Content node as hybrid type (with footnote children)', () => {
     expect(
       isValidNode({
         id: '1',
-        number: null,
+        numbers: {},
         type: 'CONTENT',
         contents: 'not an object',
         children: [],
@@ -1055,8 +1062,8 @@ describe('DocTreeEnvelope', () => {
     ...overrides,
   });
 
-  it('exports DOC_TREE_VERSION as 1', () => {
-    expect(DOC_TREE_VERSION).toBe(1);
+  it('exports DOC_TREE_VERSION as 2', () => {
+    expect(DOC_TREE_VERSION).toBe(2);
   });
 
   it('accepts a well-formed envelope around exampleDocument', () => {
@@ -1074,7 +1081,7 @@ describe('DocTreeEnvelope', () => {
   });
 
   it('rejects an envelope with an unsupported DocTreeVersion', () => {
-    expect(isValidDocTreeEnvelope(envelopeFor({ DocTreeVersion: 2 }))).toBe(false);
+    expect(isValidDocTreeEnvelope(envelopeFor({ DocTreeVersion: 1 }))).toBe(false);
   });
 
   it('rejects an envelope with missing metadata', () => {
@@ -1105,7 +1112,7 @@ describe('DocTreeEnvelope', () => {
     expect(
       isValidDocTreeEnvelope(
         envelopeFor({
-          document: { id: '1', number: null, type: 'HEADING', contents: {}, children: [] },
+          document: { id: '1', numbers: {}, type: 'HEADING', contents: {}, children: [] },
         })
       )
     ).toBe(false);
@@ -1123,7 +1130,7 @@ describe('isValidNode — format field rules', () => {
     expect(
       isValidNode({
         id: '1',
-        number: null,
+        numbers: {},
         type: 'CONTENT',
         contents: { en: 'hello' },
         children: [],
@@ -1135,7 +1142,7 @@ describe('isValidNode — format field rules', () => {
     expect(
       isValidNode({
         id: '1',
-        number: null,
+        numbers: {},
         type: 'HEADING',
         contents: { en: 'Title' },
         children: [],
@@ -1147,7 +1154,7 @@ describe('isValidNode — format field rules', () => {
     expect(
       isValidNode({
         id: '1',
-        number: 'i.',
+        numbers: { en: 'i.' },
         type: 'FOOTNOTE',
         contents: { en: 'Note' },
       })
@@ -1158,7 +1165,6 @@ describe('isValidNode — format field rules', () => {
     expect(
       isValidNode({
         id: '1',
-        number: null,
         type: 'IMAGE',
         contents: { en: 'img.png' },
       })
@@ -1169,7 +1175,7 @@ describe('isValidNode — format field rules', () => {
     expect(
       isValidNode({
         id: '1',
-        number: null,
+        numbers: {},
         type: 'HEADING',
         contents: { en: 'Title' },
         children: [],
@@ -1182,7 +1188,7 @@ describe('isValidNode — format field rules', () => {
     expect(
       isValidNode({
         id: '1',
-        number: null,
+        numbers: {},
         type: 'HEADING',
         contents: { en: 'Title' },
         children: [],
@@ -1195,7 +1201,7 @@ describe('isValidNode — format field rules', () => {
     expect(
       isValidNode({
         id: '1',
-        number: null,
+        numbers: {},
         type: 'CONTENT',
         contents: { en: 'x' },
         children: [],
@@ -1208,7 +1214,7 @@ describe('isValidNode — format field rules', () => {
     expect(
       isValidNode({
         id: '1',
-        number: null,
+        numbers: {},
         type: 'FOOTNOTE',
         contents: { en: 'x' },
         format: 'MARKDOWN_MINIMAL',
@@ -1220,7 +1226,6 @@ describe('isValidNode — format field rules', () => {
     expect(
       isValidNode({
         id: '1',
-        number: null,
         type: 'IMAGE',
         contents: { en: 'i.png' },
         format: 'MARKDOWN',
@@ -1232,7 +1237,7 @@ describe('isValidNode — format field rules', () => {
     expect(
       isValidNode({
         id: '1',
-        number: null,
+        numbers: {},
         type: 'CONTENT',
         contents: { en: 'x' },
         children: [],
@@ -1245,7 +1250,6 @@ describe('isValidNode — format field rules', () => {
     expect(
       isValidNode({
         id: '1',
-        number: null,
         type: 'LIST',
         children: [],
         format: 'TEXT',
@@ -1272,12 +1276,11 @@ describe('isValidNode — format field rules', () => {
         children: [
           {
             id: '2',
-            number: null,
             type: 'LIST',
             children: [
               {
                 id: '3',
-                number: '1.',
+                numbers: { de: '1.' },
                 type: 'LIST_ITEM',
                 children: [],
                 format: 'TEXT',
@@ -1290,12 +1293,11 @@ describe('isValidNode — format field rules', () => {
   });
 });
 
-const footnote = { id: 'f1', number: '1', type: 'FOOTNOTE', contents: {}, format: 'TEXT' };
+const footnote = { id: 'f1', numbers: { de: '1' }, type: 'FOOTNOTE', contents: {}, format: 'TEXT' };
 
 describe('DEFINITION_LIST', () => {
   const definitionList = (overrides: Record<string, unknown> = {}) => ({
     id: 'd1',
-    number: null,
     type: 'DEFINITION_LIST',
     contents: { de: 'Bund :: Eidgenossenschaft' },
     format: 'MARKDOWN',
@@ -1308,8 +1310,8 @@ describe('DEFINITION_LIST', () => {
     expect(isValidNode(definitionList({ children: [footnote] }))).toBe(true);
     expect(isValidNode(definitionList({ children: undefined }))).toBe(false);
     expect(isValidNode(definitionList({ format: 'TEXT' }))).toBe(false);
-    expect(isValidNode(definitionList({ number: '1' }))).toBe(false);
-    expect(isValidNode(definitionList({ number: '' }))).toBe(false);
+    expect(isValidNode(definitionList({ numbers: { de: '1' } }))).toBe(false);
+    expect(isValidNode(definitionList({ numbers: {} }))).toBe(false);
     expect(
       isValidNode(definitionList({ children: [{ ...footnote, type: 'CONTENT', children: [] }] }))
     ).toBe(false);
@@ -1327,7 +1329,7 @@ describe('DEFINITION_LIST', () => {
 describe('CONTENT_GROUP', () => {
   const content = {
     id: 'c1',
-    number: null,
+    numbers: {},
     type: 'CONTENT',
     contents: {},
     format: 'TEXT',
@@ -1335,15 +1337,15 @@ describe('CONTENT_GROUP', () => {
   };
   const group = (overrides: Record<string, unknown> = {}) => ({
     id: 'g1',
-    number: '2',
+    numbers: { de: '2' },
     type: 'CONTENT_GROUP',
-    children: [content, { id: 'l1', number: null, type: 'LIST', children: [] }],
+    children: [content, { id: 'l1', type: 'LIST', children: [] }],
     ...overrides,
   });
 
   it('is a numbered container without contents or format', () => {
     expect(isValidNode(group())).toBe(true);
-    expect(isValidNode(group({ number: null }))).toBe(true);
+    expect(isValidNode(group({ numbers: {} }))).toBe(true);
     expect(isValidNode(group({ contents: {} }))).toBe(false);
     expect(isValidNode(group({ format: 'TEXT' }))).toBe(false);
     expect(isValidNode(group({ contents: {}, format: 'TEXT' }))).toBe(false);
@@ -1360,7 +1362,6 @@ describe('CONTENT_GROUP', () => {
             content,
             {
               id: 't1',
-              number: null,
               type: 'TABLE',
               contents: {},
               format: 'MARKDOWN',
@@ -1368,7 +1369,6 @@ describe('CONTENT_GROUP', () => {
             },
             {
               id: 'd1',
-              number: null,
               type: 'DEFINITION_LIST',
               contents: {},
               format: 'MARKDOWN',
@@ -1391,7 +1391,6 @@ describe('CONTENT_GROUP', () => {
 describe('TABLE', () => {
   const table = (overrides: Record<string, unknown> = {}) => ({
     id: 't1',
-    number: null,
     type: 'TABLE',
     contents: { de: '| a |\n| - |\n| 1 |' },
     format: 'MARKDOWN',
@@ -1404,7 +1403,7 @@ describe('TABLE', () => {
     expect(isValidNode(table({ children: [footnote] }))).toBe(true);
     expect(isValidNode(table({ children: undefined }))).toBe(false);
     expect(isValidNode(table({ format: 'TEXT' }))).toBe(false);
-    expect(isValidNode(table({ number: '1' }))).toBe(false);
+    expect(isValidNode(table({ numbers: { de: '1' } }))).toBe(false);
     expect(isValidNode(table({ children: [{ ...footnote, type: 'IMAGE' }] }))).toBe(false);
   });
 
@@ -1418,6 +1417,30 @@ describe('TABLE', () => {
   });
 });
 
+describe('numbers by language', () => {
+  const heading = (overrides: Record<string, unknown>) => ({
+    id: 'h1',
+    type: 'HEADING',
+    contents: { de: 'Zweck', fr: 'But' },
+    format: 'TEXT',
+    children: [],
+    ...overrides,
+  });
+
+  it('takes a different number per language, or none', () => {
+    expect(isValidNode(heading({ numbers: { de: '1. Abschnitt', fr: 'Section 1' } }))).toBe(true);
+    expect(isValidNode(heading({ numbers: { fr: 'Section 1' } }))).toBe(true);
+    expect(isValidNode(heading({ numbers: {} }))).toBe(true);
+  });
+
+  it('rejects null, unknown languages and the former single number', () => {
+    expect(isValidNode(heading({ numbers: null }))).toBe(false);
+    expect(isValidNode(heading({ numbers: { de: null } }))).toBe(false);
+    expect(isValidNode(heading({ numbers: { es: '1' } }))).toBe(false);
+    expect(isValidNode(heading({ numbers: { de: '1' }, number: '1' }))).toBe(false);
+  });
+});
+
 describe('number and footnote placement rules', () => {
   const doc = (child: Record<string, unknown>) => ({
     id: 'root',
@@ -1426,9 +1449,9 @@ describe('number and footnote placement rules', () => {
   });
 
   it('rejects a number on a list and on an image', () => {
-    expect(isValidDocument(doc({ id: 'l', number: null, type: 'LIST', children: [] }))).toBe(true);
+    expect(isValidDocument(doc({ id: 'l', type: 'LIST', children: [] }))).toBe(true);
     expect(isValidDocument(doc({ id: 'l', number: '1', type: 'LIST', children: [] }))).toBe(false);
-    const image = { id: 'i', number: null, type: 'IMAGE', contents: {}, format: 'TEXT' };
+    const image = { id: 'i', type: 'IMAGE', contents: {}, format: 'TEXT' };
     expect(isValidDocument(doc(image))).toBe(true);
     expect(isValidDocument(doc({ ...image, number: 'Abb. 1' }))).toBe(false);
   });
@@ -1445,12 +1468,12 @@ describe('number and footnote placement rules', () => {
 
   it('rejects the formats the rules dropped', () => {
     const content = (format: string) =>
-      doc({ id: 'c', number: null, type: 'CONTENT', contents: {}, format, children: [] });
+      doc({ id: 'c', numbers: {}, type: 'CONTENT', contents: {}, format, children: [] });
     expect(isValidDocument(content('NEWLINES'))).toBe(true);
     expect(isValidDocument(content('MARKDOWN'))).toBe(false);
     expect(isValidDocument(content('MARKDOWN_INLINE'))).toBe(false);
     const heading = (format: string) =>
-      doc({ id: 'h', number: null, type: 'HEADING', contents: {}, format, children: [] });
+      doc({ id: 'h', numbers: {}, type: 'HEADING', contents: {}, format, children: [] });
     expect(isValidDocument(heading('MARKDOWN_MINIMAL'))).toBe(true);
     expect(isValidDocument(heading('NEWLINES'))).toBe(false);
   });
@@ -1460,7 +1483,7 @@ describe('findDocumentViolations', () => {
   const doc = (children: unknown[]) => ({ id: 'root', type: 'DOCUMENT', children });
   const content = (extra: Record<string, unknown> = {}) => ({
     id: 'c1',
-    number: null,
+    numbers: {},
     type: 'CONTENT',
     format: 'TEXT',
     contents: { de: 'Der Risotto wird stetig gerührt, bis er sämig ist.' },
@@ -1478,7 +1501,7 @@ describe('findDocumentViolations', () => {
       doc([
         {
           id: 'h1',
-          number: 'Art. 3',
+          numbers: { de: 'Art. 3' },
           type: 'HEADING',
           format: 'TEXT',
           contents: { de: 'Rühren' },
@@ -1498,7 +1521,7 @@ describe('findDocumentViolations', () => {
   it('says which type cannot be a child of which', () => {
     const footnote = {
       id: 'f1',
-      number: '1',
+      numbers: { de: '1' },
       type: 'FOOTNOTE',
       format: 'TEXT',
       contents: { de: 'n' },
@@ -1514,7 +1537,7 @@ describe('findDocumentViolations', () => {
         { id: 't1', number: '2', type: 'TABLE', format: 'MARKDOWN', contents: { de: '| a |' } },
         {
           id: 'g1',
-          number: '1',
+          numbers: { de: '1' },
           type: 'CONTENT_GROUP',
           contents: {},
           format: 'TEXT',
@@ -1523,7 +1546,7 @@ describe('findDocumentViolations', () => {
       ])
     );
     expect(violations.map((v) => v.message)).toEqual([
-      'a TABLE has no number, expected null',
+      'a TABLE has no number',
       'a TABLE needs a children array',
       'a CONTENT_GROUP has no content, so it must not have contents',
       'a CONTENT_GROUP has no content, so it must not have a format',
@@ -1535,7 +1558,7 @@ describe('findDocumentViolations', () => {
   it('reports unknown types, duplicate ids and a missing id', () => {
     const messages = findDocumentViolations(
       doc([
-        { id: 'x', number: null, type: 'MAP', children: [] },
+        { id: 'x', type: 'MAP', children: [] },
         content({ id: 'dup' }),
         content({ id: 'dup' }),
         content({ id: undefined }),
@@ -1557,7 +1580,6 @@ describe('findDocumentViolations', () => {
 describe('READONLY', () => {
   const readonly = (extra: Record<string, unknown> = {}) => ({
     id: 'r1',
-    number: null,
     type: 'READONLY',
     format: 'MARKDOWN',
     contents: { de: 'Siehe auch: [Frage zum Thema](https://example.com)' },
@@ -1579,7 +1601,7 @@ describe('READONLY', () => {
     expect(isValidDocument({ id: 'root', type: 'DOCUMENT', children: [readonly()] })).toBe(true);
     expect(
       isValidDocument(
-        under({ id: 'g', number: '1', type: 'CONTENT_GROUP', children: [readonly()] })
+        under({ id: 'g', numbers: { de: '1' }, type: 'CONTENT_GROUP', children: [readonly()] })
       )
     ).toBe(true);
   });
@@ -1594,7 +1616,7 @@ describe('READONLY', () => {
     expect(canHaveChildren('READONLY')).toBe(false);
     const doc = (node: unknown) => ({ id: 'root', type: 'DOCUMENT', children: [node] });
     expect(findDocumentViolations(doc(readonly({ number: '1' }))).map((v) => v.message)).toEqual([
-      'a READONLY has no number, expected null',
+      'a READONLY has no number',
     ]);
     expect(findDocumentViolations(doc(readonly({ children: [] }))).map((v) => v.message)).toEqual([
       'a READONLY is a leaf, so it must not have children',

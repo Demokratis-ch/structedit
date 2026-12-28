@@ -25,7 +25,7 @@ function makeTree(text = 'hello'): DocumentRootNode {
     children: [
       {
         id: 'n1',
-        number: null,
+        numbers: {},
         type: 'CONTENT',
         format: 'TEXT',
         contents: { de: text },
@@ -96,7 +96,7 @@ describe('document-storage', () => {
 
       expect(stored.id).toBe(input.id);
       expect(stored.name).toBe('bill.docx');
-      expect(stored.schemaVersion).toBe(3);
+      expect(stored.schemaVersion).toBe(SCHEMA_VERSION);
       expect(stored.createdAt).toBeGreaterThanOrEqual(before);
       expect(stored.createdAt).toBeLessThanOrEqual(after);
       expect(stored.updatedAt).toBe(stored.createdAt);
@@ -352,7 +352,7 @@ describe('document-storage', () => {
       if (!loaded || 'status' in loaded) throw new Error('expected valid entry');
       expect(loaded.id).toBe(input.id);
       expect(loaded.tree.type).toBe('DOCUMENT');
-      expect(loaded.schemaVersion).toBe(3);
+      expect(loaded.schemaVersion).toBe(SCHEMA_VERSION);
     });
 
     it('flags an entry with an invalid tree as incompatible (not deleted)', async () => {

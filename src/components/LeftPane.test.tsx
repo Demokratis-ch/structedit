@@ -12,7 +12,7 @@ const makeDoc = (...children: DocumentChildNode[]): DocumentRootNode => ({
 
 const docWithHeading = makeDoc({
   id: 'h1',
-  number: '1',
+  numbers: { de: '1' },
   type: 'HEADING',
   format: 'TEXT',
   contents: { de: 'Heading One' },

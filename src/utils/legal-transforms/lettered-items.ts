@@ -42,16 +42,15 @@ function createList(
 ): ListDocumentNode {
   return {
     id: generateId(),
-    number: null,
     type: 'LIST',
     children: items.map((item) => ({
       id: generateId(),
-      number: item.number,
+      numbers: { [language]: item.number },
       type: 'LIST_ITEM' as const,
       children: [
         {
           id: generateId(),
-          number: null,
+          numbers: {},
           type: 'CONTENT' as const,
           format: 'TEXT' as const,
           contents: {

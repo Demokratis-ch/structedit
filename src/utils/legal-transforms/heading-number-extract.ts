@@ -40,7 +40,7 @@ function processNode(node: DocumentNode, language: Language): DocumentNode {
       children.map((child) => processNode(child, language))
     );
 
-    if (node.number !== null) {
+    if (Object.values(node.numbers).some(Boolean)) {
       return withProcessedChildren;
     }
 
@@ -51,7 +51,7 @@ function processNode(node: DocumentNode, language: Language): DocumentNode {
     if (extracted) {
       return {
         ...withProcessedChildren,
-        number: extracted.number,
+        numbers: { [lang]: extracted.number },
         contents: { ...node.contents, [lang]: extracted.rest },
       };
     }
@@ -69,11 +69,11 @@ function processNode(node: DocumentNode, language: Language): DocumentNode {
 }
 
 /**
- * Extracts numbers from existing heading nodes that have number === null.
+ * Extracts numbers from existing heading nodes that have no number yet.
  *
  * Walks the tree recursively and applies pattern matching to heading content text.
  * Does not create new headings or restructure the tree — only populates the
- * `number` field on headings that already exist.
+ * `numbers` field on headings that already exist.
  */
 export const headingNumberExtractTransform: TreeTransform = (
   root: DocumentRootNode,

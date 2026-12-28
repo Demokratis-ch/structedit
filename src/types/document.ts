@@ -67,7 +67,7 @@ export type ContentBearingNodeType =
 
 /**
  * The tree root. There is exactly one per document, and — unlike every other node type — it
- * carries no `number` field at all (it is not a numbered element of the document) and no
+ * carries no `numbers` (it is not a numbered element of the document) and no
  * `contents`/`format`.
  */
 export interface DocumentRootNode {
@@ -78,11 +78,10 @@ export interface DocumentRootNode {
 
 /**
  * An ordered or unordered list. Its children are exclusively `LIST_ITEM` nodes. A list has no
- * number of its own (its items do), so `number` is always `null`.
+ * number of its own (its items do).
  */
 export interface ListDocumentNode {
   id: string;
-  number: null;
   type: 'LIST';
   children: ListItemDocumentNode[];
 }
@@ -90,7 +89,7 @@ export interface ListDocumentNode {
 /** A single item within a `LIST`. Its own text lives in a child `CONTENT` node. */
 export interface ListItemDocumentNode {
   id: string;
-  number: string | null;
+  numbers: LocalizedText;
   type: 'LIST_ITEM';
   children: DefaultSetNode[];
 }
@@ -98,7 +97,7 @@ export interface ListItemDocumentNode {
 /** A heading. Has both content and children because headings define the document's structure. */
 export interface HeadingDocumentNode {
   id: string;
-  number: string | null;
+  numbers: LocalizedText;
   type: 'HEADING';
   contents: LocalizedText;
   format: NodeFormat;
@@ -111,7 +110,7 @@ export interface HeadingDocumentNode {
  */
 export interface ContentDocumentNode {
   id: string;
-  number: string | null;
+  numbers: LocalizedText;
   type: 'CONTENT';
   contents: LocalizedText;
   format: NodeFormat;
@@ -121,7 +120,7 @@ export interface ContentDocumentNode {
 /** A footnote. A leaf: it has text but no children. */
 export interface FootnoteDocumentNode {
   id: string;
-  number: string | null;
+  numbers: LocalizedText;
   type: 'FOOTNOTE';
   contents: LocalizedText;
   format: NodeFormat;
@@ -130,7 +129,6 @@ export interface FootnoteDocumentNode {
 /** An image. A leaf: `contents` holds the source/alt text, keyed by language. No number. */
 export interface ImageDocumentNode {
   id: string;
-  number: null;
   type: 'IMAGE';
   contents: LocalizedText;
   format: NodeFormat;
@@ -144,7 +142,6 @@ export interface ImageDocumentNode {
  */
 export interface ReadonlyDocumentNode {
   id: string;
-  number: null;
   type: 'READONLY';
   contents: LocalizedText;
   format: NodeFormat;
@@ -153,7 +150,6 @@ export interface ReadonlyDocumentNode {
 /** A table. `contents` is a Markdown pipe table; its children are its footnotes. No number. */
 export interface TableDocumentNode {
   id: string;
-  number: null;
   type: 'TABLE';
   contents: LocalizedText;
   format: NodeFormat;
@@ -166,7 +162,6 @@ export interface TableDocumentNode {
  */
 export interface DefinitionListDocumentNode {
   id: string;
-  number: null;
   type: 'DEFINITION_LIST';
   contents: LocalizedText;
   format: NodeFormat;
@@ -180,7 +175,7 @@ export interface DefinitionListDocumentNode {
  */
 export interface ContentGroupDocumentNode {
   id: string;
-  number: string | null;
+  numbers: LocalizedText;
   type: 'CONTENT_GROUP';
   children: DefaultSetNode[];
 }
@@ -236,12 +231,8 @@ export type ParentDocumentNode =
   | DefinitionListDocumentNode
   | ContentGroupDocumentNode;
 
-/**
- * Any node that carries a `number` field — i.e. every node type except the tree root, so this is
- * exactly the set of nodes one can read `.number` from. On the types without a number
- * (see {@link HAS_NUMBER}) the field is always `null`.
- */
-export type NumberedDocumentNode = Exclude<DocumentNode, DocumentRootNode>;
+/** Any node that carries `numbers`: the types in {@link HAS_NUMBER}. */
+export type NumberedDocumentNode = Extract<DocumentNode, { numbers: LocalizedText }>;
 
 /** A node type that may legally contain children, plus `null` for the document's root level. */
 export type ParentType =
@@ -303,8 +294,9 @@ export const DEFAULT_FORMAT: Record<ContentBearingNodeType, NodeFormat> = {
 };
 
 /**
- * The node types that carry a number label (`Art. 5`, `1`, `a.`). Every other type keeps the
- * `number` field at `null` (and the tree root has no such field).
+ * The node types that carry a number label (`Art. 5`, `1`, `a.`), in `numbers`. It is keyed by
+ * language like `contents`, because a label can differ (`1. Abschnitt` / `Section 1`); a language
+ * without a number has no key. Every other type has no such field.
  */
 export const HAS_NUMBER: readonly DocumentNode['type'][] = [
   'HEADING',
@@ -314,7 +306,8 @@ export const HAS_NUMBER: readonly DocumentNode['type'][] = [
   'FOOTNOTE',
 ];
 
-export const DOC_TREE_VERSION = 1 as const;
+/** v2 replaced a node's one `number` with `numbers`. v1 is still read, see `upgradeNumbers`. */
+export const DOC_TREE_VERSION = 2 as const;
 
 /** The default set of child types, see {@link DefaultSetNode}. */
 const DEFAULT_SET = ['LIST', 'CONTENT', 'TABLE', 'DEFINITION_LIST', 'IMAGE', 'READONLY'] as const;
@@ -421,12 +414,13 @@ const TEXT_LABEL_LENGTH = 30;
 /** A node as a reader would find it in the editor: its type, then its number or its text. */
 const labelOf = (node: Record<string, unknown>): string => {
   const type = typeof node.type === 'string' ? node.type : 'node';
-  if (typeof node.number === 'string' && node.number !== '') return `${type} ${node.number}`;
-  const contents = node.contents;
-  const text =
-    typeof contents === 'object' && contents !== null
-      ? Object.values(contents).find((value) => typeof value === 'string' && value !== '')
+  const firstText = (texts: unknown): unknown =>
+    typeof texts === 'object' && texts !== null
+      ? Object.values(texts).find((value) => typeof value === 'string' && value !== '')
       : undefined;
+  const number = firstText(node.numbers);
+  if (typeof number === 'string') return `${type} ${number}`;
+  const text = firstText(node.contents);
   if (typeof text === 'string') {
     const short =
       text.length > TEXT_LABEL_LENGTH ? `${text.slice(0, TEXT_LABEL_LENGTH).trimEnd()}…` : text;
@@ -479,19 +473,14 @@ const collectViolations = (
     seenIds.add(node.id);
   }
 
-  // The document root is the one node that may leave the number out (an explicit null is
-  // tolerated). Every other node has the field: a string label or null on the types with a
-  // number, always null on the others.
-  if (type === 'DOCUMENT') {
-    if ('number' in node && node.number !== null) report('a DOCUMENT has no number');
-  } else if (node.number !== null) {
-    if (node.number === undefined) {
-      report('missing number (a string or null)');
-    } else if (!hasNumber(type)) {
-      report(`a ${type} has no number, expected null`);
-    } else if (typeof node.number !== 'string') {
-      report('number must be a string or null');
+  // Numbers: on every type with a number (empty when it has none), on no other.
+  if (hasNumber(type)) {
+    if (!isValidContents(node.numbers)) {
+      report(`numbers must be an object of numbers by language (${LANGUAGES.join(', ')})`);
     }
+    if ('number' in node) report('number is not valid, expected numbers by language');
+  } else if ('numbers' in node || 'number' in node) {
+    report(`a ${type} has no number`);
   }
 
   if (parentType !== null && !canBeChildOf(type, parentType)) {
@@ -589,21 +578,21 @@ export const exampleDocument: DocumentRootNode = {
   children: [
     {
       id: '002',
-      number: '1',
+      numbers: { en: '1' },
       type: 'HEADING',
       contents: { en: 'Introduction' },
       format: 'TEXT',
       children: [
         {
           id: '003',
-          number: null,
+          numbers: {},
           type: 'CONTENT',
           contents: { en: 'Lorem ipsum dolor sit amet, consectetur adipiscing elit.' },
           format: 'TEXT',
           children: [
             {
               id: '004',
-              number: 'i.',
+              numbers: { en: 'i.', de: 'i.' },
               type: 'FOOTNOTE',
               contents: { en: 'This is a footnote.', de: 'Dies ist eine Fussnote.' },
               format: 'TEXT',

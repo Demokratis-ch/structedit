@@ -15,14 +15,14 @@ const createTestDocument = (): DocumentRootNode => ({
   children: [
     {
       id: 'h1',
-      number: '1',
+      numbers: { de: '1' },
       type: 'HEADING',
       format: 'TEXT',
       contents: { de: 'First Heading' },
       children: [
         {
           id: 'p1',
-          number: null,
+          numbers: {},
           type: 'CONTENT',
           format: 'TEXT',
           contents: { de: 'First paragraph' },
@@ -30,7 +30,7 @@ const createTestDocument = (): DocumentRootNode => ({
         },
         {
           id: 'p2',
-          number: null,
+          numbers: {},
           type: 'CONTENT',
           format: 'TEXT',
           contents: { de: 'Second paragraph' },
@@ -40,7 +40,7 @@ const createTestDocument = (): DocumentRootNode => ({
     },
     {
       id: 'h2',
-      number: '2',
+      numbers: { de: '2' },
       type: 'HEADING',
       format: 'TEXT',
       contents: { de: 'Second Heading' },
@@ -317,7 +317,7 @@ describe('useTreeEditor', () => {
       children: [
         {
           id: 'h1',
-          number: '1',
+          numbers: { de: '1' },
           type: 'HEADING',
           format: 'TEXT',
           contents: { de: 'Heading' },
@@ -325,7 +325,7 @@ describe('useTreeEditor', () => {
         } as HeadingDocumentNode,
         {
           id: 'p1',
-          number: null,
+          numbers: {},
           type: 'CONTENT',
           format: 'TEXT',
           contents: { de: 'First' },
@@ -333,7 +333,7 @@ describe('useTreeEditor', () => {
         },
         {
           id: 'p2',
-          number: null,
+          numbers: {},
           type: 'CONTENT',
           format: 'TEXT',
           contents: { de: 'Second' },
@@ -402,17 +402,16 @@ describe('useTreeEditor', () => {
       children: [
         {
           id: 'list1',
-          number: null,
           type: 'LIST',
           children: [
             {
               id: 'li1',
-              number: '1.',
+              numbers: { de: '1.' },
               type: 'LIST_ITEM',
               children: [
                 {
                   id: 'li1-content',
-                  number: null,
+                  numbers: {},
                   type: 'CONTENT',
                   format: 'TEXT',
                   contents: { de: 'An item' },
@@ -422,12 +421,11 @@ describe('useTreeEditor', () => {
             },
             {
               id: 'liH',
-              number: null,
+              numbers: {},
               type: 'LIST_ITEM',
               children: [
                 {
                   id: 'stuck',
-                  number: null,
                   type: 'TABLE',
                   format: 'MARKDOWN',
                   contents: { de: '| stuck |' },
@@ -467,7 +465,7 @@ describe('useTreeEditor', () => {
         (id) =>
           ({
             id,
-            number: null,
+            numbers: {},
             type: 'CONTENT',
             format: 'TEXT',
             contents: { de: id },

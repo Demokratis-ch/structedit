@@ -9,14 +9,14 @@ const createTestDocument = (): DocumentRootNode => ({
   children: [
     {
       id: 'h1',
-      number: '1',
+      numbers: { de: '1' },
       type: 'HEADING',
       format: 'TEXT',
       contents: { de: 'First Heading' },
       children: [
         {
           id: 'p1',
-          number: null,
+          numbers: {},
           type: 'CONTENT',
           format: 'TEXT',
           contents: { de: 'First paragraph' },
@@ -212,7 +212,7 @@ describe('useTreeHistory', () => {
         ...result.current.document.children,
         {
           id: 'h2',
-          number: '2',
+          numbers: { de: '2' },
           type: 'HEADING',
           format: 'TEXT',
           contents: { de: 'New Heading' },
@@ -248,7 +248,7 @@ describe('useTreeHistory', () => {
             ...h1.children,
             {
               id: 'p2',
-              number: null,
+              numbers: {},
               type: 'CONTENT',
               format: 'TEXT',
               contents: { de: 'New paragraph' },

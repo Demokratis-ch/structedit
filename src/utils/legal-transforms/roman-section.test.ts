@@ -12,7 +12,7 @@ describe('romanSectionTransform', () => {
     expect(result.children).toHaveLength(1);
     expect(result.children[0].type).toBe('HEADING');
     const h = result.children[0] as HeadingDocumentNode;
-    expect(h.number).toBe('I.');
+    expect(h.numbers.de).toBe('I.');
     expect(h.contents.de).toBe('First Section');
     expect(h.children).toHaveLength(1);
     expect(h.children[0].type).toBe('CONTENT');
@@ -31,10 +31,10 @@ describe('romanSectionTransform', () => {
     expect(result.children).toHaveLength(2);
     const section1 = result.children[0] as HeadingDocumentNode;
     const section2 = result.children[1] as HeadingDocumentNode;
-    expect(section1.number).toBe('I.');
+    expect(section1.numbers.de).toBe('I.');
     expect(section1.contents.de).toBe('First');
     expect(section1.children).toHaveLength(1);
-    expect(section2.number).toBe('II.');
+    expect(section2.numbers.de).toBe('II.');
     expect(section2.contents.de).toBe('Second');
     expect(section2.children).toHaveLength(1);
   });
@@ -67,7 +67,7 @@ describe('romanSectionTransform', () => {
     expect(result.children[0].type).toBe('HEADING');
     expect((result.children[0] as HeadingDocumentNode).contents.de).toBe('Existing heading');
     expect(result.children[1].type).toBe('HEADING');
-    expect((result.children[1] as HeadingDocumentNode).number).toBe('I.');
+    expect((result.children[1] as HeadingDocumentNode).numbers.de).toBe('I.');
     expect((result.children[1] as HeadingDocumentNode).contents.de).toBe('First Section');
   });
 
@@ -134,7 +134,7 @@ describe('romanSectionTransform', () => {
     expect(result.children).toHaveLength(1);
     expect(result.children[0].type).toBe('HEADING');
     const h = result.children[0] as HeadingDocumentNode;
-    expect(h.number).toBe('I.');
+    expect(h.numbers.de).toBe('I.');
     expect(h.contents.de).toBe('First Section');
   });
 
@@ -155,7 +155,7 @@ describe('romanSectionTransform', () => {
     expect(result.children).toHaveLength(1);
     expect(result.children[0].type).toBe('HEADING');
     const h = result.children[0] as HeadingDocumentNode;
-    expect(h.number).toBe('I.');
+    expect(h.numbers.de).toBe('I.');
     expect(h.contents.de).toBe('');
   });
 
@@ -199,11 +199,11 @@ describe('romanSectionTransform', () => {
     const result = romanSectionTransform(input, 'de');
 
     expect(result.children).toHaveLength(3);
-    expect((result.children[0] as HeadingDocumentNode).number).toBe('III.');
+    expect((result.children[0] as HeadingDocumentNode).numbers.de).toBe('III.');
     expect((result.children[0] as HeadingDocumentNode).contents.de).toBe('Section Three');
-    expect((result.children[1] as HeadingDocumentNode).number).toBe('IV.');
+    expect((result.children[1] as HeadingDocumentNode).numbers.de).toBe('IV.');
     expect((result.children[1] as HeadingDocumentNode).contents.de).toBe('Section Four');
-    expect((result.children[2] as HeadingDocumentNode).number).toBe('IX.');
+    expect((result.children[2] as HeadingDocumentNode).numbers.de).toBe('IX.');
     expect((result.children[2] as HeadingDocumentNode).contents.de).toBe('Section Nine');
   });
 });

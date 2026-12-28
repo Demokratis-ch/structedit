@@ -13,7 +13,7 @@ const twoHeadings = (): DocumentRootNode => ({
   children: [
     {
       id: 'h1',
-      number: '1',
+      numbers: { de: '1' },
       type: 'HEADING',
       format: 'TEXT',
       contents: { de: 'One' },
@@ -21,7 +21,7 @@ const twoHeadings = (): DocumentRootNode => ({
     },
     {
       id: 'h2',
-      number: '2',
+      numbers: { de: '2' },
       type: 'HEADING',
       format: 'TEXT',
       contents: { de: 'Two' },
@@ -37,7 +37,7 @@ const headingThenContent = (): DocumentRootNode => ({
   children: [
     {
       id: 'h1',
-      number: '1',
+      numbers: { de: '1' },
       type: 'HEADING',
       format: 'TEXT',
       contents: { de: 'Head' },
@@ -45,7 +45,7 @@ const headingThenContent = (): DocumentRootNode => ({
     },
     {
       id: 'c1',
-      number: null,
+      numbers: {},
       type: 'CONTENT',
       format: 'TEXT',
       contents: { de: 'Body' },
@@ -201,14 +201,14 @@ describe('useKeyboardShortcuts — block handler', () => {
       children: [
         {
           id: 'h1',
-          number: '1',
+          numbers: { de: '1' },
           type: 'HEADING',
           format: 'TEXT',
           contents: { de: 'Head' },
           children: [
             {
               id: 'c1',
-              number: null,
+              numbers: {},
               type: 'CONTENT',
               format: 'TEXT',
               contents: { de: 'Body' },
@@ -235,7 +235,7 @@ describe('useKeyboardShortcuts — block handler', () => {
       children: [
         {
           id: 'h1',
-          number: '1',
+          numbers: { de: '1' },
           type: 'HEADING',
           format: 'TEXT',
           contents: { de: 'Head' },
@@ -243,7 +243,7 @@ describe('useKeyboardShortcuts — block handler', () => {
         },
         {
           id: 'empty',
-          number: null,
+          numbers: {},
           type: 'CONTENT',
           format: 'TEXT',
           contents: { de: '' },
@@ -269,7 +269,7 @@ describe('useKeyboardShortcuts — in-edit Enter inserts a newline', () => {
     children: [
       {
         id: 'text',
-        number: null,
+        numbers: {},
         type: 'CONTENT',
         format: 'TEXT',
         contents: { de: 'a' },
@@ -277,7 +277,7 @@ describe('useKeyboardShortcuts — in-edit Enter inserts a newline', () => {
       },
       {
         id: 'newlines',
-        number: null,
+        numbers: {},
         type: 'CONTENT',
         format: 'NEWLINES',
         contents: { de: 'a' },
@@ -285,7 +285,7 @@ describe('useKeyboardShortcuts — in-edit Enter inserts a newline', () => {
       },
       {
         id: 'markdown',
-        number: null,
+        numbers: {},
         type: 'CONTENT',
         format: 'MARKDOWN',
         contents: { de: 'a' },
@@ -293,7 +293,7 @@ describe('useKeyboardShortcuts — in-edit Enter inserts a newline', () => {
       },
       {
         id: 'mdmin',
-        number: '1',
+        numbers: { de: '1' },
         type: 'HEADING',
         format: 'MARKDOWN_MINIMAL',
         contents: { de: 'a' },
@@ -350,7 +350,7 @@ describe('useKeyboardShortcuts — Enter enters edit mode (issue #136)', () => {
     children: [
       {
         id: 'content',
-        number: null,
+        numbers: {},
         type: 'CONTENT',
         format: 'TEXT',
         contents: { de: 'Body' },
@@ -358,12 +358,11 @@ describe('useKeyboardShortcuts — Enter enters edit mode (issue #136)', () => {
       },
       {
         id: 'list',
-        number: null,
         type: 'LIST',
         children: [
           {
             id: 'item',
-            number: 'a',
+            numbers: { de: 'a' },
             type: 'LIST_ITEM',
             children: [],
           },
@@ -371,7 +370,7 @@ describe('useKeyboardShortcuts — Enter enters edit mode (issue #136)', () => {
       },
       {
         id: 'group',
-        number: '2',
+        numbers: { de: '2' },
         type: 'CONTENT_GROUP',
         children: [],
       },
@@ -429,7 +428,7 @@ describe('useKeyboardShortcuts — Enter submits a single-line edit (issue #136)
     children: [
       {
         id: 'text',
-        number: null,
+        numbers: {},
         type: 'CONTENT',
         format: 'TEXT',
         contents: { de: 'a' },
@@ -437,7 +436,7 @@ describe('useKeyboardShortcuts — Enter submits a single-line edit (issue #136)
       },
       {
         id: 'markdown',
-        number: null,
+        numbers: {},
         type: 'CONTENT',
         format: 'MARKDOWN',
         contents: { de: 'a' },
