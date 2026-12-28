@@ -62,11 +62,11 @@ const collectContentKeys = (node: unknown, found: Set<string>): void => {
 };
 
 /**
- * Upgrade a tree from the time when a node had one `number` for all languages (DocTree v1, stored
- * schema up to 3) to `numbers`. A node with text gets its number in the languages of that text, a
+ * Upgrade a tree from the time when a node had one `number` for all languages (older DocTree
+ * files, stored schema up to 3) to `numbers`. A node with text gets its number in the languages of that text, a
  * node without in all languages of the document (German if there are none).
  *
- * Takes raw input. What v1 did not allow is left in place, for the validation to report; a tree
+ * Takes raw input. What was never allowed is left in place, for the validation to report; a tree
  * that is upgraded already comes back unchanged.
  */
 export function upgradeNumbers(tree: unknown): unknown {
@@ -80,7 +80,7 @@ export function upgradeNumbers(tree: unknown): unknown {
     const type = node.type as DocumentNode['type'];
 
     if (hasNumber(type)) {
-      if (node.number === null || typeof node.number === 'string') {
+      if (!('numbers' in node) && (node.number === null || typeof node.number === 'string')) {
         const own = hasContent(type) && isObject(node.contents) ? Object.keys(node.contents) : [];
         const languages = own.length > 0 ? own : [...documentLanguages];
         next.numbers = node.number

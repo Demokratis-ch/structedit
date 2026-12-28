@@ -306,8 +306,7 @@ export const HAS_NUMBER: readonly DocumentNode['type'][] = [
   'FOOTNOTE',
 ];
 
-/** v2 replaced a node's one `number` with `numbers`. v1 is still read, see `upgradeNumbers`. */
-export const DOC_TREE_VERSION = 2 as const;
+export const DOC_TREE_VERSION = 1 as const;
 
 /** The default set of child types, see {@link DefaultSetNode}. */
 const DEFAULT_SET = ['LIST', 'CONTENT', 'TABLE', 'DEFINITION_LIST', 'IMAGE', 'READONLY'] as const;

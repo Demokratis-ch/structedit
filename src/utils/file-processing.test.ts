@@ -350,7 +350,7 @@ describe('file-processing', () => {
   });
 
   describe('processJsonEnvelopeFile', () => {
-    // A minimal but structurally valid DocTree envelope (DocTreeVersion 1, which is still read).
+    // A minimal but structurally valid DocTree envelope (with the former single `number`).
     const makeEnvelope = (title: Record<string, string>) => ({
       DocTreeVersion: 1,
       metadata: { title },
@@ -428,7 +428,7 @@ describe('file-processing', () => {
     });
 
     it('rejects an envelope from an unsupported DocTreeVersion', async () => {
-      const envelope = { ...makeEnvelope({ de: 'X' }), DocTreeVersion: 3 };
+      const envelope = { ...makeEnvelope({ de: 'X' }), DocTreeVersion: 2 };
       const file = jsonFile(JSON.stringify(envelope));
       await expect(processJsonEnvelopeFile(file)).rejects.toThrow(/version/i);
     });
@@ -480,7 +480,7 @@ describe('file-processing', () => {
       });
 
       it('throws on an unsupported DocTreeVersion', () => {
-        const raw = JSON.stringify({ ...makeEnvelope({ de: 'X' }), DocTreeVersion: 3 });
+        const raw = JSON.stringify({ ...makeEnvelope({ de: 'X' }), DocTreeVersion: 2 });
         expect(() => processJsonEnvelopeString(raw, { name: 'x', originalFilename: null })).toThrow(
           /version/i
         );
@@ -579,7 +579,7 @@ it('opens a platform export with a table, a definition list and a content group 
     ],
   };
   const raw = JSON.stringify({
-    DocTreeVersion: 2,
+    DocTreeVersion: 1,
     metadata: { title: { de: 'Gesetz' } },
     document,
   });
@@ -654,7 +654,7 @@ it('says so when the envelope itself is off', () => {
   );
 });
 
-it('reads a DocTree v1 file: its one number goes to the languages of the text', () => {
+it('reads an older file with one number per node: it goes to the languages of the text', () => {
   const v1 = JSON.stringify({
     DocTreeVersion: 1,
     metadata: { title: {} },

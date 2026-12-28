@@ -1062,8 +1062,8 @@ describe('DocTreeEnvelope', () => {
     ...overrides,
   });
 
-  it('exports DOC_TREE_VERSION as 2', () => {
-    expect(DOC_TREE_VERSION).toBe(2);
+  it('exports DOC_TREE_VERSION as 1', () => {
+    expect(DOC_TREE_VERSION).toBe(1);
   });
 
   it('accepts a well-formed envelope around exampleDocument', () => {
@@ -1081,7 +1081,7 @@ describe('DocTreeEnvelope', () => {
   });
 
   it('rejects an envelope with an unsupported DocTreeVersion', () => {
-    expect(isValidDocTreeEnvelope(envelopeFor({ DocTreeVersion: 1 }))).toBe(false);
+    expect(isValidDocTreeEnvelope(envelopeFor({ DocTreeVersion: 2 }))).toBe(false);
   });
 
   it('rejects an envelope with missing metadata', () => {

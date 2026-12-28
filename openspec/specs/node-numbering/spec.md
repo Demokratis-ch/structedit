@@ -33,9 +33,9 @@ A type change, a move and a merge SHALL carry the numbers of every language alon
 
 ### Requirement: Single numbers are upgraded
 
-DocTree v1 files and documents stored before schema version 4 SHALL be upgraded on read: a node with text gets its number in the languages of that text, a node without in all languages of the document, and in German when there are none. Exports SHALL be DocTree v2.
+DocTree files with a single `number` per node, and documents stored before schema version 4 SHALL be upgraded on read: a node with text gets its number in the languages of that text, a node without in all languages of the document, and in German when there are none. The DocTree version stays 1.
 
-#### Scenario: A v1 file is opened
+#### Scenario: A file with single numbers is opened
 
-- **WHEN** a v1 file has a heading with `number: '1'` and German and French text
+- **WHEN** a file has a heading with `number: '1'` and German and French text
 - **THEN** the heading has the numbers `{ de: '1', fr: '1' }`

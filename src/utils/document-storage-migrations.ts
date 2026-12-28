@@ -108,8 +108,8 @@ function applyTypeRules(node: unknown): unknown {
   return next;
 }
 
-// A node's one `number` became `numbers`, keyed by language. Shares its rules with reading a
-// DocTree v1 envelope.
+// A node's one `number` became `numbers`, keyed by language. Shares its rules with reading an
+// older DocTree file.
 function migrateV3ToV4(raw: Record<string, unknown>): Record<string, unknown> {
   return { ...raw, tree: upgradeNumbers(raw.tree), schemaVersion: 4 };
 }

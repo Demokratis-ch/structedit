@@ -85,11 +85,12 @@ describe('upgradeNumbers', () => {
     ).toMatchObject([{ numbers: {} }, { numbers: {} }]);
   });
 
-  it('leaves what v1 did not allow for the validation to report', () => {
+  it('leaves what was never allowed for the validation to report', () => {
     const invalid = [
       { id: 'l', number: '1', type: 'LIST', children: [] },
       { ...content, number: 5, contents: {} },
       { ...content, contents: {} },
+      { ...content, number: '1', numbers: { de: '2' }, contents: {} },
     ];
     expect(upgradeChildren(...invalid)).toEqual(invalid);
   });

@@ -191,12 +191,6 @@ export class InvalidDocTreeError extends Error {
   }
 }
 
-const upgradeV1Envelope = (envelope: Record<string, unknown>): Record<string, unknown> => ({
-  ...envelope,
-  DocTreeVersion: DOC_TREE_VERSION,
-  document: upgradeNumbers(envelope.document),
-});
-
 export function processJsonEnvelopeString(
   raw: string,
   options: { name: string; originalFilename: string | null }
@@ -208,18 +202,21 @@ export function processJsonEnvelopeString(
     throw new Error(`"${options.name}" is not valid JSON.`);
   }
 
-  // v1 is upgraded. Another *numeric* version gets a targeted message rather than the
+  // A present-but-mismatched *numeric* version gets a targeted message rather than the
   // generic "not a valid document" below (which `isValidDocTreeEnvelope` would also reject
   // on). A non-numeric DocTreeVersion is malformed, not a real version, so it intentionally
   // falls through to the generic envelope error.
   const version = (parsed as { DocTreeVersion?: unknown } | null)?.DocTreeVersion;
-  if (version === 1) {
-    parsed = upgradeV1Envelope(parsed as Record<string, unknown>);
-  } else if (typeof version === 'number' && version !== DOC_TREE_VERSION) {
+  if (typeof version === 'number' && version !== DOC_TREE_VERSION) {
     throw new Error(
       `"${options.name}" was created by an incompatible version of StructEdit ` +
-        `(DocTree v${version}; this version reads v1 and v${DOC_TREE_VERSION}).`
+        `(DocTree v${version}; this version reads v${DOC_TREE_VERSION}).`
     );
+  }
+
+  // Older files have one `number` per node instead of `numbers`.
+  if (typeof parsed === 'object' && parsed !== null && 'document' in parsed) {
+    parsed = { ...parsed, document: upgradeNumbers(parsed.document) };
   }
 
   const violations = findDocTreeEnvelopeViolations(parsed);
