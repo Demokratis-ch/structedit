@@ -14,6 +14,7 @@ import {
 } from '../types/document';
 import { hasInlineMarks, htmlToMarkdown } from './format-render';
 import { applySwissLegalTransforms } from './legal-transforms';
+import { withNumberIn } from './numbers';
 
 export const generateId = () => Math.random().toString(36).substring(2, 9);
 
@@ -85,9 +86,9 @@ export const preserveListStyleType = (html: string): string => {
  */
 export const isEmptyDocument = (doc: DocumentRootNode): boolean => {
   const hasText = (node: DocumentNode): boolean => {
-    // A label like "Art. 5" or "I." that legal transforms moved into `number` is
-    // still real content even when `contents` is empty. (The document root has no `number`.)
-    if ('number' in node && typeof node.number === 'string' && node.number.trim().length > 0) {
+    // A label like "Art. 5" or "I." that legal transforms moved into `numbers` is
+    // still real content even when `contents` is empty. (The document root has no `numbers`.)
+    if ('numbers' in node && Object.values(node.numbers).some((v) => v.trim().length > 0)) {
       return true;
     }
     if ('contents' in node && node.contents) {
@@ -206,7 +207,7 @@ export const parseHtmlToTree = (
     if (!content) return false;
     const contentNode: ContentDocumentNode = {
       id: generateId(),
-      number: null,
+      numbers: {},
       type: 'CONTENT',
       format,
       contents: { [language]: content },
@@ -268,7 +269,6 @@ export const parseHtmlToTree = (
   const processListElement = (domNode: Node, tagName: string): ListDocumentNode => {
     const list: ListDocumentNode = {
       id: generateId(),
-      number: null,
       type: 'LIST',
       children: [],
     };
@@ -280,7 +280,11 @@ export const parseHtmlToTree = (
         li instanceof HTMLElement ? li.getAttribute('data-list-style-type') : null;
       const listItem: ListItemDocumentNode = {
         id: generateId(),
-        number: customStyle || (tagName === 'ol' ? `${index + 1}.` : null),
+        numbers: withNumberIn(
+          {},
+          language,
+          customStyle || (tagName === 'ol' ? `${index + 1}.` : null)
+        ),
         type: 'LIST_ITEM',
         children: [],
       };
@@ -292,7 +296,7 @@ export const parseHtmlToTree = (
         if (text) {
           const contentChild: ContentDocumentNode = {
             id: generateId(),
-            number: null,
+            numbers: {},
             type: 'CONTENT',
             format,
             contents: { [language]: text },
@@ -337,7 +341,7 @@ export const parseHtmlToTree = (
 
       const heading: HeadingDocumentNode = {
         id: generateId(),
-        number: null,
+        numbers: {},
         type: 'HEADING',
         format,
         contents: { [language]: content },
@@ -362,7 +366,7 @@ export const parseHtmlToTree = (
 
       // Numbering markers: a div.number anywhere inside a div.paragraph or
       // div.article (possibly wrapped in other elements, but not inside a nested numbered
-      // container) becomes the `number` field of, respectively, a CONTENT or a HEADING node.
+      // container) becomes the number of, respectively, a CONTENT or a HEADING node.
       // Its first processed sibling supplies the node's own `contents`. Further siblings
       // become non-numbered CONTENT nodes: flat siblings for div.paragraph (a CONTENT node's
       // children may only be FOOTNOTEs, so they can't nest there), nested children for
@@ -374,7 +378,7 @@ export const parseHtmlToTree = (
       if (numberDescendant) {
         const rawHtml = getInnerHtml(numberDescendant);
         const numberFormat = chooseFormat('HEADING', rawHtml);
-        const number = htmlToMarkdown(rawHtml, numberFormat).trim() || null;
+        const numbers = withNumberIn({}, language, htmlToMarkdown(rawHtml, numberFormat).trim());
         consumedAsNumber.add(numberDescendant);
 
         // Process the container's other children into a scratch root so they can be
@@ -397,7 +401,7 @@ export const parseHtmlToTree = (
         if (isArticle) {
           const heading: HeadingDocumentNode = {
             id: generateId(),
-            number,
+            numbers,
             type: 'HEADING',
             format,
             contents,
@@ -407,7 +411,7 @@ export const parseHtmlToTree = (
         } else {
           const contentNode: ContentDocumentNode = {
             id: generateId(),
-            number,
+            numbers,
             type: 'CONTENT',
             format,
             contents,

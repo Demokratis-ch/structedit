@@ -79,13 +79,13 @@ function processListItem(listItem: ListItemDocumentNode, language: Language): Pr
     if (!hasSiblings && !contentHasNonFootnoteChildren) {
       // Preserve the superscript formatting on the converted content node's
       // number — the Absatznummer's visual identity is the superscript itself.
-      // NumberMarkup renders the `number` field via MARKDOWN_MINIMAL, so the
+      // NumberMarkup renders a number via MARKDOWN_MINIMAL, so the
       // `^N^` source round-trips to `<sup>N</sup>` in the UI.
       return {
         kind: 'CONTENT',
         node: {
           ...contentNode,
-          number: `^${supMatch[1]}^`,
+          numbers: { [language]: `^${supMatch[1]}^` },
           format: newFormat,
           contents: newContents,
         },
@@ -100,10 +100,10 @@ function processListItem(listItem: ListItemDocumentNode, language: Language): Pr
     };
     return {
       kind: 'LIST_ITEM',
-      node: withMappedChildren({ ...listItem, number: supMatch[1] }, (children) => [
-        newFirstChild,
-        ...processChildren(children.slice(1), language),
-      ]),
+      node: withMappedChildren(
+        { ...listItem, numbers: { [language]: supMatch[1] } },
+        (children) => [newFirstChild, ...processChildren(children.slice(1), language)]
+      ),
     };
   }
 
@@ -116,10 +116,10 @@ function processListItem(listItem: ListItemDocumentNode, language: Language): Pr
     };
     return {
       kind: 'LIST_ITEM',
-      node: withMappedChildren({ ...listItem, number: numMatch[1] }, (children) => [
-        newFirstChild,
-        ...processChildren(children.slice(1), language),
-      ]),
+      node: withMappedChildren(
+        { ...listItem, numbers: { [language]: numMatch[1] } },
+        (children) => [newFirstChild, ...processChildren(children.slice(1), language)]
+      ),
     };
   }
 

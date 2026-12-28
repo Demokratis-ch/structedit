@@ -11,7 +11,7 @@ const createTestDocument = (): DocumentRootNode => ({
   children: [
     {
       id: 'h1',
-      number: '1',
+      numbers: { de: '1' },
       type: 'HEADING',
       format: 'TEXT',
       contents: { de: 'First Heading' },
@@ -19,7 +19,7 @@ const createTestDocument = (): DocumentRootNode => ({
     },
     {
       id: 'h2',
-      number: '2',
+      numbers: { de: '2' },
       type: 'HEADING',
       format: 'TEXT',
       contents: { de: 'Second Heading' },
@@ -331,14 +331,14 @@ describe('double-click inline editing', () => {
       children: [
         {
           id: 'h1',
-          number: '1',
+          numbers: { de: '1' },
           type: 'HEADING',
           format: 'TEXT',
           contents: { de: 'Parent Heading' },
           children: [
             {
               id: 'c1',
-              number: null,
+              numbers: {},
               type: 'CONTENT',
               format: 'TEXT',
               contents: { de: 'Nested Content' },
@@ -485,7 +485,7 @@ describe('double-click inline editing', () => {
       children: [
         {
           id: 'p',
-          number: null,
+          numbers: {},
           type: 'CONTENT',
           format: 'NEWLINES',
           contents: { de: 'ab' },
@@ -542,7 +542,7 @@ describe('double-click inline editing', () => {
       children: [
         {
           id: 'h',
-          number: '1',
+          numbers: { de: '1' },
           type: 'HEADING',
           format: 'MARKDOWN_MINIMAL',
           contents: { de: '**hello**' },
@@ -599,7 +599,7 @@ describe('double-click inline editing', () => {
       children: [
         {
           id: 'p',
-          number: null,
+          numbers: {},
           type: 'CONTENT',
           format: 'MARKDOWN',
           contents: { de: 'xy' },
@@ -695,7 +695,7 @@ describe('double-click inline editing', () => {
       children: [
         {
           id: 'p',
-          number: null,
+          numbers: {},
           type: 'CONTENT',
           format: 'MARKDOWN',
           contents: { de: 'xy' },
@@ -923,7 +923,7 @@ describe('node operations via keyboard', () => {
       children: [
         {
           id: 'h1',
-          number: '1',
+          numbers: { de: '1' },
           type: 'HEADING',
           format: 'TEXT',
           contents: { de: 'Parent Heading' },
@@ -931,7 +931,7 @@ describe('node operations via keyboard', () => {
         },
         {
           id: 'c1',
-          number: null,
+          numbers: {},
           type: 'CONTENT',
           format: 'TEXT',
           contents: { de: 'Child Content' },
@@ -976,14 +976,14 @@ describe('node operations via keyboard', () => {
       children: [
         {
           id: 'h1',
-          number: '1',
+          numbers: { de: '1' },
           type: 'HEADING',
           format: 'TEXT',
           contents: { de: 'Parent Heading' },
           children: [
             {
               id: 'c1',
-              number: null,
+              numbers: {},
               type: 'CONTENT',
               format: 'TEXT',
               contents: { de: 'Nested Content' },
@@ -1088,7 +1088,7 @@ describe('edit mode behaviors', () => {
       children: [
         {
           id: 'h1',
-          number: '1',
+          numbers: { de: '1' },
           type: 'HEADING',
           format: 'TEXT',
           contents: { de: 'First Heading' },
@@ -1096,7 +1096,7 @@ describe('edit mode behaviors', () => {
         },
         {
           id: 'empty',
-          number: null,
+          numbers: {},
           type: 'CONTENT',
           format: 'TEXT',
           contents: { de: '' },
@@ -1196,7 +1196,7 @@ describe('drag and drop reordering', () => {
     children: [
       {
         id: 'h1',
-        number: '1',
+        numbers: { de: '1' },
         type: 'HEADING',
         format: 'TEXT',
         contents: { de: 'First' },
@@ -1204,7 +1204,7 @@ describe('drag and drop reordering', () => {
       },
       {
         id: 'h2',
-        number: '2',
+        numbers: { de: '2' },
         type: 'HEADING',
         format: 'TEXT',
         contents: { de: 'Second' },
@@ -1212,7 +1212,7 @@ describe('drag and drop reordering', () => {
       },
       {
         id: 'h3',
-        number: '3',
+        numbers: { de: '3' },
         type: 'HEADING',
         format: 'TEXT',
         contents: { de: 'Third' },
@@ -1387,7 +1387,7 @@ describe('inline-marks toolbar — end-to-end toggle', () => {
       children: [
         {
           id: 'h',
-          number: '1',
+          numbers: { de: '1' },
           type: 'HEADING',
           format: 'MARKDOWN_MINIMAL',
           contents: { de: 'hello' },
@@ -1455,7 +1455,7 @@ describe('inline-marks toolbar — end-to-end toggle', () => {
       children: [
         {
           id: 'h',
-          number: null,
+          numbers: {},
           type: 'HEADING',
           format: 'MARKDOWN_MINIMAL',
           contents: { de: 'word' },
@@ -1564,7 +1564,7 @@ describe('inline-marks toolbar — end-to-end toggle', () => {
       children: [
         {
           id: 'h',
-          number: '1',
+          numbers: { de: '1' },
           type: 'HEADING',
           format: 'TEXT',
           contents: { de: 'heading text' },
@@ -1616,5 +1616,35 @@ describe('inline-marks toolbar — end-to-end toggle', () => {
       input.blur();
     });
     expect(getContainer().innerHTML).toContain('<strong>1</strong>');
+  });
+});
+
+describe('toolbar list type of the selected node', () => {
+  test.each([
+    [{ de: '1.', fr: 'a.' }, 'Ordered List (O)'],
+    [{ de: 'a.' }, 'Alpha List (A)'],
+    [{ fr: '1.' }, 'Bullet List (U)'],
+  ])('is read from the number in the current language: %o', (numbers, title) => {
+    render(
+      <EditorInterface
+        initialDocument={{
+          id: 'root',
+          type: 'DOCUMENT',
+          children: [
+            {
+              id: 'l1',
+              type: 'LIST',
+              children: [{ id: 'li1', numbers, type: 'LIST_ITEM', children: [] }],
+            },
+          ],
+        }}
+        documentUrl={null}
+        onBack={() => {}}
+      />
+    );
+    for (const row of ['(list)', '(list_item)']) {
+      fireEvent.click(getTreePane().getByText(row));
+      expect(screen.getByTitle(title)).toHaveClass('bg-blue-600');
+    }
   });
 });

@@ -17,7 +17,7 @@ function makeTree(text = 'hello'): DocumentRootNode {
     children: [
       {
         id: 'n1',
-        number: null,
+        numbers: {},
         type: 'CONTENT',
         format: 'TEXT',
         contents: { de: text },

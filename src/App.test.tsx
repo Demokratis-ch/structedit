@@ -20,7 +20,7 @@ function makeTree() {
     children: [
       {
         id: 'n1',
-        number: null,
+        numbers: {},
         type: 'CONTENT' as const,
         format: 'TEXT' as const,
         contents: { de: 'hello' },

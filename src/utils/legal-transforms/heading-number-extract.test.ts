@@ -10,7 +10,7 @@ describe('headingNumberExtractTransform', () => {
     const result = headingNumberExtractTransform(input, 'de');
 
     const h = result.children[0] as HeadingDocumentNode;
-    expect(h.number).toBe('I.');
+    expect(h.numbers.de).toBe('I.');
     expect(h.contents.de).toBe('Allgemeine Bestimmungen');
   });
 
@@ -20,7 +20,7 @@ describe('headingNumberExtractTransform', () => {
     const result = headingNumberExtractTransform(input, 'de');
 
     const h = result.children[0] as HeadingDocumentNode;
-    expect(h.number).toBe('§ 31');
+    expect(h.numbers.de).toBe('§ 31');
     expect(h.contents.de).toBe('Übergangsbestimmung');
   });
 
@@ -30,7 +30,7 @@ describe('headingNumberExtractTransform', () => {
     const result = headingNumberExtractTransform(input, 'de');
 
     const h = result.children[0] as HeadingDocumentNode;
-    expect(h.number).toBe('§ 10a Abs. 3');
+    expect(h.numbers.de).toBe('§ 10a Abs. 3');
     expect(h.contents.de).toBe('');
   });
 
@@ -40,7 +40,7 @@ describe('headingNumberExtractTransform', () => {
     const result = headingNumberExtractTransform(input, 'de');
 
     const h = result.children[0] as HeadingDocumentNode;
-    expect(h.number).toBe('A.');
+    expect(h.numbers.de).toBe('A.');
     expect(h.contents.de).toBe('Allgemeines');
   });
 
@@ -50,7 +50,7 @@ describe('headingNumberExtractTransform', () => {
     const result = headingNumberExtractTransform(input, 'de');
 
     const h = result.children[0] as HeadingDocumentNode;
-    expect(h.number).toBe('§ 29 Abs. 1 Bst. f');
+    expect(h.numbers.de).toBe('§ 29 Abs. 1 Bst. f');
     expect(h.contents.de).toBe('');
   });
 
@@ -60,7 +60,7 @@ describe('headingNumberExtractTransform', () => {
     const result = headingNumberExtractTransform(input, 'de');
 
     const h = result.children[0] as HeadingDocumentNode;
-    expect(h.number).toBeNull();
+    expect(h.numbers.de).toBeUndefined();
     expect(h.contents.de).toBe('Some title');
   });
 
@@ -70,7 +70,7 @@ describe('headingNumberExtractTransform', () => {
     const result = headingNumberExtractTransform(input, 'de');
 
     const h = result.children[0] as HeadingDocumentNode;
-    expect(h.number).toBeNull();
+    expect(h.numbers.de).toBeUndefined();
     expect(h.contents.de).toBe('Lorem § 10a ipsum');
   });
 
@@ -80,14 +80,14 @@ describe('headingNumberExtractTransform', () => {
     const result = headingNumberExtractTransform(input, 'de');
 
     const h = result.children[0] as HeadingDocumentNode;
-    expect(h.number).toBeNull();
+    expect(h.numbers.de).toBeUndefined();
     expect(h.contents.de).toBe('See section I. for details');
   });
 
   it('does not re-extract number from heading that already has one', () => {
     const h: HeadingDocumentNode = {
       id: 'test',
-      number: 'existing',
+      numbers: { de: 'existing' },
       type: 'HEADING',
       format: 'TEXT',
       contents: { de: 'I. Allgemeine Bestimmungen' },
@@ -98,7 +98,7 @@ describe('headingNumberExtractTransform', () => {
     const result = headingNumberExtractTransform(input, 'de');
 
     const resultH = result.children[0] as HeadingDocumentNode;
-    expect(resultH.number).toBe('existing');
+    expect(resultH.numbers.de).toBe('existing');
     expect(resultH.contents.de).toBe('I. Allgemeine Bestimmungen');
   });
 
@@ -110,9 +110,9 @@ describe('headingNumberExtractTransform', () => {
     const result = headingNumberExtractTransform(input, 'de');
 
     const outerH = result.children[0] as HeadingDocumentNode;
-    expect(outerH.number).toBe('I.');
+    expect(outerH.numbers.de).toBe('I.');
     const innerH = outerH.children[0] as HeadingDocumentNode;
-    expect(innerH.number).toBe('§ 5');
+    expect(innerH.numbers.de).toBe('§ 5');
     expect(innerH.contents.de).toBe('Title');
   });
 
@@ -122,6 +122,6 @@ describe('headingNumberExtractTransform', () => {
     const result = headingNumberExtractTransform(input, 'de');
 
     expect(result.children[0].type).toBe('CONTENT');
-    expect((result.children[0] as NumberedDocumentNode).number).toBeNull();
+    expect((result.children[0] as NumberedDocumentNode).numbers.de).toBeUndefined();
   });
 });

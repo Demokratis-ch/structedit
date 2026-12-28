@@ -3,7 +3,8 @@ import type React from 'react';
 import { memo, useCallback, useRef, useSyncExternalStore } from 'react';
 import { useNodeState } from '../hooks/useNodeState';
 import { useSelectionAttribute } from '../hooks/useSelectionAttribute';
-import type { DocumentNode, NodeFormat } from '../types/document';
+import type { DocumentNode, LocalizedText, NodeFormat } from '../types/document';
+import { numberIn } from '../utils/numbers';
 import { ContentBlock } from './ContentBlock';
 import { NumberBadge } from './NumberBadge';
 import { useTreeCallbacks, useTreeUIStore } from './TreeNodeContext';
@@ -162,14 +163,14 @@ export const RecursiveTreeNode = memo<RecursiveTreeNodeProps>(
     };
 
     // Render an editable number badge (shared by list items and headings).
-    // When the number is null and not editing, renders a placeholder (dashed box or bullet).
+    // Without a number in the current language and not editing, renders a placeholder (dashed box or bullet).
     const renderNumberBadge = (
-      currentNumber: string | null,
+      numbers: LocalizedText,
       baseClassName: string,
       placeholder: 'dashed' | 'bullet' = 'dashed'
     ) => (
       <NumberBadge
-        value={currentNumber}
+        value={numberIn(numbers, language)}
         nodeId={node.id}
         isEditing={isEditingNumber}
         className={baseClassName}
@@ -194,7 +195,7 @@ export const RecursiveTreeNode = memo<RecursiveTreeNodeProps>(
             {node.type === 'CONTENT_GROUP' && (
               <>
                 {renderNumberBadge(
-                  node.number,
+                  node.numbers,
                   'font-medium text-gray-500 border-gray-300 bg-gray-50'
                 )}{' '}
               </>
@@ -209,7 +210,7 @@ export const RecursiveTreeNode = memo<RecursiveTreeNodeProps>(
         return (
           <div className="flex items-baseline flex-1">
             {renderNumberBadge(
-              node.number,
+              node.numbers,
               'font-medium text-gray-500 border-gray-300 bg-gray-50',
               'bullet'
             )}{' '}
@@ -224,16 +225,16 @@ export const RecursiveTreeNode = memo<RecursiveTreeNodeProps>(
           {/* Show number badge for headings, footnotes and content (dashed placeholder when no number); tables, definition lists and images have no number */}
           {node.type === 'HEADING' &&
             renderNumberBadge(
-              node.number,
+              node.numbers,
               'font-semibold text-blue-600 border-blue-200 bg-blue-50'
             )}
           {node.type === 'FOOTNOTE' &&
             renderNumberBadge(
-              node.number,
+              node.numbers,
               'font-medium text-amber-600 border-amber-200 bg-amber-50'
             )}
           {node.type === 'CONTENT' &&
-            renderNumberBadge(node.number, 'font-medium text-gray-600 border-gray-300 bg-gray-50')}
+            renderNumberBadge(node.numbers, 'font-medium text-gray-600 border-gray-300 bg-gray-50')}
 
           {'contents' in node && (
             <ContentBlock

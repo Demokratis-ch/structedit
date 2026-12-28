@@ -18,6 +18,7 @@ import type {
 import { canBeChildOf, canHaveFormat, DEFAULT_FORMAT } from '../types/document';
 import type { NodePath } from '../types/editor';
 import { generateId } from './document-utils';
+import { generatedNumbers } from './numbers';
 import {
   getNodeAtPath,
   insertNodeAtPath,
@@ -209,7 +210,7 @@ export const carryFormatOrDefault = (
 /**
  * Flatten a list (and any nested lists inside its list_items) to a sequence of
  * content nodes. Each list_item becomes one content node carrying the
- * list_item's `number`; any nested list is flattened recursively and emitted
+ * list_item's `numbers`; any nested list is flattened recursively and emitted
  * after that content node. Other list_item children (extra content nodes,
  * tables, images, …) are lifted in source order.
  */
@@ -230,7 +231,7 @@ export function flattenListToContents(list: ListDocumentNode): DocumentNode[] {
         const c = child;
         flattenedChildren.push({
           id: listItem.id,
-          number: listItem.number,
+          numbers: listItem.numbers,
           type: 'CONTENT',
           format: c.format,
           contents: c.contents,
@@ -248,7 +249,7 @@ export function flattenListToContents(list: ListDocumentNode): DocumentNode[] {
       // number appears where the list_item used to begin.
       flattenedChildren.unshift({
         id: listItem.id,
-        number: listItem.number,
+        numbers: listItem.numbers,
         type: 'CONTENT',
         format: 'TEXT',
         contents: {},
@@ -320,7 +321,7 @@ export function liftNodeOutOfListItem(
   const afterItem: DocumentNode | null =
     afterChildren.length > 0
       ? beforeItem
-        ? { ...item, id: generateId(), number: null, children: afterChildren }
+        ? { ...item, id: generateId(), numbers: {}, children: afterChildren }
         : { ...item, children: afterChildren }
       : null;
 
@@ -354,12 +355,12 @@ export function createNewSiblingNode(parent: DocumentNode, language: Language): 
   if (parent.type === 'LIST') {
     return {
       id: generateId(),
-      number: null,
+      numbers: {},
       type: 'LIST_ITEM',
       children: [
         {
           id: generateId(),
-          number: null,
+          numbers: {},
           type: 'CONTENT',
           format: 'TEXT',
           contents: { [language]: '' },
@@ -371,7 +372,7 @@ export function createNewSiblingNode(parent: DocumentNode, language: Language): 
 
   return {
     id: generateId(),
-    number: null,
+    numbers: {},
     type: 'CONTENT',
     format: 'TEXT',
     contents: { [language]: '' },
@@ -453,7 +454,6 @@ export const indentNodeInDoc = (
     } else {
       const newList: ListDocumentNode = {
         id: generateId(),
-        number: null,
         type: 'LIST',
         children: [listItem],
       };
@@ -641,7 +641,7 @@ export const extractAndConvertListItemInDoc = (
     targetType === 'HEADING'
       ? ({
           id: item.id,
-          number: item.number,
+          numbers: item.numbers,
           type: 'HEADING',
           format: carryFormatOrDefault(childFormat, 'HEADING'),
           contents,
@@ -649,7 +649,7 @@ export const extractAndConvertListItemInDoc = (
         } as HeadingDocumentNode)
       : ({
           id: item.id,
-          number: item.number,
+          numbers: item.numbers,
           type: 'CONTENT',
           format: carryFormatOrDefault(childFormat, 'CONTENT'),
           contents,
@@ -680,13 +680,15 @@ export const extractAndConvertListItemInDoc = (
 
 /**
  * Change the type of a single node in a document (pure function, no commit).
- * Returns the new document, or null if the operation can't be performed.
+ * Returns the new document, or null if the operation can't be performed. `language` is the one
+ * being edited; list numbers go to every language the node has (see `generatedNumbers`).
  */
 export const changeNodeTypeInDoc = (
   doc: DocumentRootNode,
   idx: Map<string, NodePath>,
   id: string,
   targetType: TypeChangeTarget,
+  language: Language,
   listStyle?: ListStyle
 ): DocumentRootNode | null => {
   const path = idx.get(id);
@@ -709,7 +711,7 @@ export const changeNodeTypeInDoc = (
       const indexInParent = path[path.length - 1];
       return updateNodeAtPath(doc, path, () => ({
         ...node,
-        number: getNumberForStyle(style, indexInParent),
+        numbers: generatedNumbers(node, getNumberForStyle(style, indexInParent), language),
       }));
     }
     if (
@@ -732,7 +734,7 @@ export const changeNodeTypeInDoc = (
       const style = listStyle || 'numbered';
       const newChildren = node.children.map((child, i) => ({
         ...child,
-        number: getNumberForStyle(style, i),
+        numbers: generatedNumbers(child, getNumberForStyle(style, i), language),
       }));
       return updateNodeAtPath(doc, path, () => ({
         ...node,
@@ -787,7 +789,7 @@ export const changeNodeTypeInDoc = (
 
     const footnote: FootnoteDocumentNode = {
       id: node.id,
-      number: node.number,
+      numbers: 'numbers' in node ? node.numbers : {},
       type: 'FOOTNOTE',
       format: carryFormatOrDefault(node.format, 'FOOTNOTE'),
       contents: node.contents,
@@ -806,7 +808,6 @@ export const changeNodeTypeInDoc = (
 
     const readonly: ReadonlyDocumentNode = {
       id: node.id,
-      number: null,
       type: 'READONLY',
       format: carryFormatOrDefault(node.format, 'READONLY'),
       contents: node.contents,
@@ -824,7 +825,6 @@ export const changeNodeTypeInDoc = (
 
     const block: TableDocumentNode | DefinitionListDocumentNode = {
       id: node.id,
-      number: null,
       type: targetType,
       format: carryFormatOrDefault(node.format, targetType),
       contents: node.contents,
@@ -843,7 +843,7 @@ export const changeNodeTypeInDoc = (
 
     const newNode: HeadingDocumentNode = {
       id: node.id,
-      number: node.number,
+      numbers: 'numbers' in node ? node.numbers : {},
       type: 'HEADING',
       format: carryFormatOrDefault(node.format, 'HEADING'),
       contents: node.contents,
@@ -859,7 +859,7 @@ export const changeNodeTypeInDoc = (
 
     const contentNode: ContentDocumentNode = {
       id: node.id,
-      number: node.number,
+      numbers: 'numbers' in node ? node.numbers : {},
       type: 'CONTENT',
       format: carryFormatOrDefault(node.format, 'CONTENT'),
       contents: node.contents,
@@ -891,17 +891,20 @@ export const changeNodeTypeInDoc = (
       if (sibling.type !== 'LIST') break;
       effectiveIndex += sibling.children.length;
     }
-    const itemNumber =
-      style === 'unordered' ? node.number : getNumberForStyle(style, effectiveIndex);
+    const sourceNumbers = 'numbers' in node ? node.numbers : {};
+    const itemNumbers =
+      style === 'unordered'
+        ? sourceNumbers
+        : generatedNumbers(node, getNumberForStyle(style, effectiveIndex), language);
 
     const listItem: ListItemDocumentNode = {
       id: generateId(),
-      number: itemNumber,
+      numbers: itemNumbers,
       type: 'LIST_ITEM',
       children: [
         {
           id: node.id,
-          number: null,
+          numbers: {},
           type: 'CONTENT',
           format: 'TEXT',
           contents: node.contents,
@@ -912,7 +915,6 @@ export const changeNodeTypeInDoc = (
 
     const list: ListDocumentNode = {
       id: generateId(),
-      number: null,
       type: 'LIST',
       children: [listItem],
     };
@@ -960,7 +962,7 @@ export const mergeNodesInDoc = (
     const headings = nodes as HeadingDocumentNode[];
     mergedNode = {
       id: firstNode.id,
-      number: firstNode.number,
+      numbers: firstNode.numbers,
       type: 'HEADING',
       format: mergeFormatOf(
         headings.map((n) => n.format),
@@ -977,7 +979,7 @@ export const mergeNodesInDoc = (
     );
     mergedNode = {
       id: firstNode.id,
-      number: firstNode.number,
+      numbers: firstNode.numbers,
       type: 'CONTENT',
       format,
       contents: mergeContentsFromNodes(contents, '\n'),
@@ -991,7 +993,7 @@ export const mergeNodesInDoc = (
     );
     mergedNode = {
       id: firstNode.id,
-      number: firstNode.number,
+      numbers: firstNode.numbers,
       type: 'FOOTNOTE',
       format,
       contents: mergeContentsFromNodes(footnotes, ' '),
@@ -1000,7 +1002,6 @@ export const mergeNodesInDoc = (
     const lists = nodes as ListDocumentNode[];
     mergedNode = {
       id: firstNode.id,
-      number: firstNode.number,
       type: 'LIST',
       children: lists.flatMap((n) => n.children),
     };
@@ -1008,7 +1009,7 @@ export const mergeNodesInDoc = (
     const items = nodes as ListItemDocumentNode[];
     mergedNode = {
       id: firstNode.id,
-      number: firstNode.number,
+      numbers: firstNode.numbers,
       type: 'LIST_ITEM',
       children: items.flatMap((n) => n.children),
     };

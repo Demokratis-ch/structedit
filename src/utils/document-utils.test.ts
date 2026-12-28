@@ -42,7 +42,7 @@ describe('buildDocTreeEnvelope', () => {
     children: [
       {
         id: 'h1',
-        number: '1',
+        numbers: { de: '1' },
         type: 'HEADING',
         format: 'TEXT',
         contents: { de: 'Einleitung' },
@@ -221,7 +221,7 @@ describe('Document Utils', () => {
       expect(list.children.length).toBe(2);
       const item1 = list.children[0] as ListItemDocumentNode;
       expect(item1.type).toBe('LIST_ITEM');
-      expect((item1 as NumberedDocumentNode).number).toBeNull(); // ul has no numbering
+      expect((item1 as NumberedDocumentNode).numbers.de).toBeUndefined(); // ul has no numbering
       // Content is now in a child content node
       const item1Content = item1.children[0] as ContentDocumentNode;
       expect(item1Content.type).toBe('CONTENT');
@@ -235,12 +235,12 @@ describe('Document Utils', () => {
       expect(list.type).toBe('LIST');
       const item1 = list.children[0] as ListItemDocumentNode;
       expect(item1.type).toBe('LIST_ITEM');
-      expect((item1 as NumberedDocumentNode).number).toBe('1.');
+      expect((item1 as NumberedDocumentNode).numbers.de).toBe('1.');
       // Content is now in a child content node
       const item1Content = item1.children[0] as ContentDocumentNode;
       expect(item1Content.type).toBe('CONTENT');
       const item2 = list.children[1] as ListItemDocumentNode;
-      expect((item2 as NumberedDocumentNode).number).toBe('2.');
+      expect((item2 as NumberedDocumentNode).numbers.de).toBe('2.');
     });
 
     it('uses list-style-type for numbering when present', () => {
@@ -253,11 +253,11 @@ describe('Document Utils', () => {
       const list = doc.children[0] as ListDocumentNode;
       expect(list.type).toBe('LIST');
       const item1 = list.children[0] as ListItemDocumentNode;
-      expect((item1 as NumberedDocumentNode).number).toBe('a)');
+      expect((item1 as NumberedDocumentNode).numbers.de).toBe('a)');
       const item2 = list.children[1] as ListItemDocumentNode;
-      expect((item2 as NumberedDocumentNode).number).toBe('b)');
+      expect((item2 as NumberedDocumentNode).numbers.de).toBe('b)');
       const item3 = list.children[2] as ListItemDocumentNode;
-      expect((item3 as NumberedDocumentNode).number).toBe('c)');
+      expect((item3 as NumberedDocumentNode).numbers.de).toBe('c)');
     });
 
     it('converts nested ol lists into nested list structure', () => {
@@ -293,7 +293,7 @@ describe('Document Utils', () => {
 
       const nestedItem1 = nestedList.children[0] as ListItemDocumentNode;
       expect(nestedItem1.type).toBe('LIST_ITEM');
-      expect((nestedItem1 as NumberedDocumentNode).number).toBe('1.');
+      expect((nestedItem1 as NumberedDocumentNode).numbers.de).toBe('1.');
       const nestedItem1Content = nestedItem1.children[0] as ContentDocumentNode;
       expect(nestedItem1Content.type).toBe('CONTENT');
       expect(nestedItem1Content.contents.de).toContain('die öffentliche Volksschule');
@@ -326,7 +326,7 @@ describe('Document Utils', () => {
         expect(doc.children.length).toBe(1);
         const content = doc.children[0] as ContentDocumentNode;
         expect(content.type).toBe('CONTENT');
-        expect(content.number).toBe('Art. 5');
+        expect(content.numbers.de).toBe('Art. 5');
       });
 
       it('merges the first sibling into the contents of the numbered CONTENT node', () => {
@@ -345,11 +345,11 @@ describe('Document Utils', () => {
         const doc = parseHtmlToTree(html);
         expect(doc.children.length).toBe(2);
         const numbered = doc.children[0] as ContentDocumentNode;
-        expect(numbered.number).toBe('Art. 5');
+        expect(numbered.numbers.de).toBe('Art. 5');
         expect(numbered.contents.de).toBe('First paragraph');
         const extra = doc.children[1] as ContentDocumentNode;
         expect(extra.type).toBe('CONTENT');
-        expect(extra.number).toBeNull();
+        expect(extra.numbers.de).toBeUndefined();
         expect(extra.contents.de).toBe('Second paragraph');
       });
 
@@ -358,7 +358,7 @@ describe('Document Utils', () => {
         const doc = parseHtmlToTree(html);
         expect(doc.children.length).toBe(1);
         const content = doc.children[0] as ContentDocumentNode;
-        expect(content.number).toBe('Art. 5');
+        expect(content.numbers.de).toBe('Art. 5');
         expect(content.contents.de).toBe('');
       });
 
@@ -370,8 +370,8 @@ describe('Document Utils', () => {
         expect(doc.children.length).toBe(2);
         const first = doc.children[0] as ContentDocumentNode;
         const second = doc.children[1] as ContentDocumentNode;
-        expect(first.number).toBe('Art. 5');
-        expect(second.number).toBe('Art. 6');
+        expect(first.numbers.de).toBe('Art. 5');
+        expect(second.numbers.de).toBe('Art. 6');
       });
 
       it('ignores div.number when not inside a div.paragraph', () => {
@@ -380,7 +380,7 @@ describe('Document Utils', () => {
         expect(doc.children.length).toBe(1);
         const content = doc.children[0] as ContentDocumentNode;
         expect(content.type).toBe('CONTENT');
-        expect(content.number).toBeNull();
+        expect(content.numbers.de).toBeUndefined();
       });
 
       it('finds div.number wrapped in intervening divs inside div.paragraph', () => {
@@ -391,7 +391,7 @@ describe('Document Utils', () => {
         expect(doc.children.length).toBe(1);
         const content = doc.children[0] as ContentDocumentNode;
         expect(content.type).toBe('CONTENT');
-        expect(content.number).toBe('Art. 5');
+        expect(content.numbers.de).toBe('Art. 5');
         expect(content.contents.de).toBe('Right to privacy');
       });
 
@@ -416,11 +416,11 @@ describe('Document Utils', () => {
         expect(doc.children.length).toBe(2);
         const outerContent = doc.children[0] as ContentDocumentNode;
         expect(outerContent.type).toBe('CONTENT');
-        expect(outerContent.number).toBeNull();
+        expect(outerContent.numbers.de).toBeUndefined();
         expect(outerContent.contents.de).toBe('Outer intro');
         const innerContent = doc.children[1] as ContentDocumentNode;
         expect(innerContent.type).toBe('CONTENT');
-        expect(innerContent.number).toBe('Art. 6');
+        expect(innerContent.numbers.de).toBe('Art. 6');
         expect(innerContent.contents.de).toBe('Nested');
       });
 
@@ -440,7 +440,7 @@ describe('Document Utils', () => {
         expect(doc.children.length).toBe(1);
         const heading = doc.children[0] as HeadingDocumentNode;
         expect(heading.type).toBe('HEADING');
-        expect(heading.number).toBe('Art. 5');
+        expect(heading.numbers.de).toBe('Art. 5');
       });
 
       it('merges the first sibling into the contents of the HEADING node', () => {
@@ -459,12 +459,12 @@ describe('Document Utils', () => {
         const doc = parseHtmlToTree(html);
         expect(doc.children.length).toBe(1);
         const heading = doc.children[0] as HeadingDocumentNode;
-        expect(heading.number).toBe('Art. 5');
+        expect(heading.numbers.de).toBe('Art. 5');
         expect(heading.contents.de).toBe('First paragraph');
         expect(heading.children.length).toBe(1);
         const nested = heading.children[0] as ContentDocumentNode;
         expect(nested.type).toBe('CONTENT');
-        expect(nested.number).toBeNull();
+        expect(nested.numbers.de).toBeUndefined();
         expect(nested.contents.de).toBe('Second paragraph');
       });
 
@@ -472,7 +472,7 @@ describe('Document Utils', () => {
         const html = '<div class="article"><div class="number">Art. 5</div></div>';
         const doc = parseHtmlToTree(html);
         const heading = doc.children[0] as HeadingDocumentNode;
-        expect(heading.number).toBe('Art. 5');
+        expect(heading.numbers.de).toBe('Art. 5');
         expect(heading.contents.de).toBe('');
         expect(heading.children.length).toBe(0);
       });
@@ -485,8 +485,8 @@ describe('Document Utils', () => {
         expect(doc.children.length).toBe(2);
         const first = doc.children[0] as HeadingDocumentNode;
         const second = doc.children[1] as HeadingDocumentNode;
-        expect(first.number).toBe('Art. 5');
-        expect(second.number).toBe('Art. 6');
+        expect(first.numbers.de).toBe('Art. 5');
+        expect(second.numbers.de).toBe('Art. 6');
       });
 
       it('finds div.number wrapped in intervening divs inside div.article', () => {
@@ -497,7 +497,7 @@ describe('Document Utils', () => {
         expect(doc.children.length).toBe(1);
         const heading = doc.children[0] as HeadingDocumentNode;
         expect(heading.type).toBe('HEADING');
-        expect(heading.number).toBe('Art. 5');
+        expect(heading.numbers.de).toBe('Art. 5');
         expect(heading.contents.de).toBe('Right to privacy');
       });
 
@@ -514,7 +514,7 @@ describe('Document Utils', () => {
         expect(outerContent.contents.de).toBe('Outer intro');
         const innerHeading = doc.children[1] as HeadingDocumentNode;
         expect(innerHeading.type).toBe('HEADING');
-        expect(innerHeading.number).toBe('Art. 6');
+        expect(innerHeading.numbers.de).toBe('Art. 6');
         expect(innerHeading.contents.de).toBe('Nested');
       });
 
@@ -529,7 +529,7 @@ describe('Document Utils', () => {
         expect(outerContent.contents.de).toBe('Outer intro');
         const innerContent = doc.children[1] as ContentDocumentNode;
         expect(innerContent.type).toBe('CONTENT');
-        expect(innerContent.number).toBe('Art. 6');
+        expect(innerContent.numbers.de).toBe('Art. 6');
       });
 
       it('leaves div.article without a div.number child unaffected', () => {
@@ -552,7 +552,7 @@ describe('Document Utils', () => {
         expect(doc.children.length).toBe(1);
         const heading = doc.children[0] as HeadingDocumentNode;
         expect(heading.type).toBe('HEADING');
-        expect(heading.number).toBe('Art. 7');
+        expect(heading.numbers.de).toBe('Art. 7');
         expect(heading.contents.de).toBe('Filler text');
       });
     });
@@ -909,7 +909,7 @@ describe('Document Utils', () => {
       // Art. should become a heading
       const heading = doc.children[0] as HeadingDocumentNode;
       expect(heading.type).toBe('HEADING');
-      expect(heading.number).toBe('Art. 1');
+      expect(heading.numbers.de).toBe('Art. 1');
       expect(heading.contents.de).toBe('Some article title');
     });
 
@@ -918,7 +918,7 @@ describe('Document Utils', () => {
       const doc = parseHtmlLegalToTree(html);
       const heading = doc.children[0] as HeadingDocumentNode;
       expect(heading.type).toBe('HEADING');
-      expect(heading.number).toBe('I.');
+      expect(heading.numbers.de).toBe('I.');
       expect(heading.contents.de).toBe('First Section');
     });
 
@@ -930,7 +930,7 @@ describe('Document Utils', () => {
       expect(list.type).toBe('LIST');
       const item1 = list.children[0] as ListItemDocumentNode;
       expect(item1.type).toBe('LIST_ITEM');
-      expect((item1 as NumberedDocumentNode).number).toBe('a.');
+      expect((item1 as NumberedDocumentNode).numbers.de).toBe('a.');
       // Content is now in a child content node
       const item1Content = item1.children[0] as ContentDocumentNode;
       expect(item1Content.type).toBe('CONTENT');
@@ -941,7 +941,7 @@ describe('Document Utils', () => {
       const doc = parseHtmlLegalToTree('<p>Art. 1 Abs. 2 (geändert)</p>');
       const heading = doc.children[0] as HeadingDocumentNode;
       expect(heading.type).toBe('HEADING');
-      expect(heading.number).toBe('Art. 1 Abs. 2');
+      expect(heading.numbers.de).toBe('Art. 1 Abs. 2');
       expect(heading.contents.de).toBe('(geändert)');
     });
 
@@ -957,9 +957,9 @@ describe('Document Utils', () => {
       const list = doc.children[0] as ListDocumentNode;
       expect(list.type).toBe('LIST');
       expect(list.children.length).toBe(3);
-      expect((list.children[0] as ListItemDocumentNode).number).toBe('a.');
-      expect((list.children[1] as ListItemDocumentNode).number).toBe('b.');
-      expect((list.children[2] as ListItemDocumentNode).number).toBe('c.');
+      expect((list.children[0] as ListItemDocumentNode).numbers.de).toBe('a.');
+      expect((list.children[1] as ListItemDocumentNode).numbers.de).toBe('b.');
+      expect((list.children[2] as ListItemDocumentNode).numbers.de).toBe('c.');
     });
 
     it('detects multiple roman numeral sections', () => {
@@ -994,13 +994,13 @@ describe('Document Utils', () => {
       // Section I should be at root
       const sectionI = doc.children[0] as HeadingDocumentNode;
       expect(sectionI.type).toBe('HEADING');
-      expect(sectionI.number).toBe('I.');
+      expect(sectionI.numbers.de).toBe('I.');
       expect(sectionI.contents.de).toBe('First Section');
 
       // Section II should also be at root
       const sectionII = doc.children[1] as HeadingDocumentNode;
       expect(sectionII.type).toBe('HEADING');
-      expect(sectionII.number).toBe('II.');
+      expect(sectionII.numbers.de).toBe('II.');
       expect(sectionII.contents.de).toBe('Second Section');
     });
   });
@@ -1054,12 +1054,12 @@ describe('Document Utils', () => {
       collectLists(doc);
       // The second list should be the ol with a), b) items
       const olList = allLists.find((l) =>
-        l.children.some((c) => (c as NumberedDocumentNode).number === 'a)')
+        l.children.some((c) => (c as NumberedDocumentNode).numbers.de === 'a)')
       );
       expect(olList).toBeDefined();
       const items = olList!.children as NumberedDocumentNode[];
-      expect(items[0].number).toBe('a)');
-      expect(items[1].number).toBe('b)');
+      expect(items[0].numbers.de).toBe('a)');
+      expect(items[1].numbers.de).toBe('b)');
     });
   });
 
@@ -1130,14 +1130,14 @@ describe('isEmptyDocument', () => {
       children: [
         {
           id: 'h',
-          number: null,
+          numbers: {},
           type: 'HEADING',
           format: 'TEXT',
           contents: {},
           children: [
             {
               id: 'c',
-              number: null,
+              numbers: {},
               type: 'CONTENT',
               format: 'TEXT',
               contents: { de: '   ' },
@@ -1164,7 +1164,7 @@ describe('isEmptyDocument', () => {
       children: [
         {
           id: 'h',
-          number: 'Art. 5',
+          numbers: { de: 'Art. 5' },
           type: 'HEADING',
           format: 'TEXT',
           contents: { de: '' },

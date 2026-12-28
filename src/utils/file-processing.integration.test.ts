@@ -189,12 +189,12 @@ describe('file-processing integration', () => {
       const lorem1 = contentNodes.find(
         (c) =>
           textOf(c).startsWith('Lorem ipsum dolor sit amet') &&
-          (c as NumberedDocumentNode).number === '^1^'
+          (c as NumberedDocumentNode).numbers.de === '^1^'
       );
       const lorem3 = contentNodes.find(
         (c) =>
           textOf(c) === 'Lorem ipsum dolor sit amet.' &&
-          (c as NumberedDocumentNode).number === '^3^'
+          (c as NumberedDocumentNode).numbers.de === '^3^'
       );
       expect(lorem1).toBeDefined();
       expect(lorem3).toBeDefined();
@@ -204,7 +204,7 @@ describe('file-processing integration', () => {
       // The converted content node's number is the raw markdown source `^N^`. When
       // rendered through NumberMarkup (MARKDOWN_MINIMAL), this becomes <sup>N</sup>.
       const absatzNumbers = contentNodes
-        .map((c) => (c as NumberedDocumentNode).number)
+        .map((c) => (c as NumberedDocumentNode).numbers.de)
         .filter((n): n is string => typeof n === 'string' && /^\^\d+(?:bis|ter)?\^$/.test(n));
 
       // Three Absätze convert (Art. 1 Abs. 1 / 3, Art. 2 Abs. 2). The other two
@@ -235,7 +235,7 @@ describe('file-processing integration', () => {
         });
       expect(erGiltFuer).toBeDefined();
       // Number is extracted plain (per the non-conversion path), and the nested list survives.
-      expect(erGiltFuer?.number).toBe('2');
+      expect(erGiltFuer?.numbers.de).toBe('2');
       expect('children' in erGiltFuer! && erGiltFuer.children.some((c) => c.type === 'LIST')).toBe(
         true
       );
@@ -247,7 +247,7 @@ describe('file-processing integration', () => {
       const plainAbsatz = contentNodes.find(
         (c) =>
           textOf(c) === 'Lorem ipsum dolor sit amet.' &&
-          (c as NumberedDocumentNode).number === '^3^'
+          (c as NumberedDocumentNode).numbers.de === '^3^'
       );
       expect(plainAbsatz).toBeDefined();
       expect('format' in plainAbsatz! && plainAbsatz.format).toBe('TEXT');
@@ -256,12 +256,12 @@ describe('file-processing integration', () => {
     // Issue #89: the bold `**I.**` and italic `*Art. 1 Lorem ipsum*` paragraphs
     // in the fixture must be promoted to headings by the legal transforms.
     it('detects the top-level Roman numeral section `I.` as a heading', () => {
-      const romanSection = headings.find((h) => (h as NumberedDocumentNode).number === 'I.');
+      const romanSection = headings.find((h) => (h as NumberedDocumentNode).numbers.de === 'I.');
       expect(romanSection).toBeDefined();
     });
 
     it('detects `Art. 1 Lorem ipsum` as an article heading', () => {
-      const article = headings.find((h) => (h as NumberedDocumentNode).number === 'Art. 1');
+      const article = headings.find((h) => (h as NumberedDocumentNode).numbers.de === 'Art. 1');
       expect(article).toBeDefined();
       expect(textOf(article!)).toBe('Lorem ipsum');
     });
@@ -284,7 +284,7 @@ describe('file-processing integration', () => {
     let warnSpy: ReturnType<typeof vi.spyOn>;
 
     const numberOf = (n: DocumentNode): string | null =>
-      'number' in n ? ((n as NumberedDocumentNode).number ?? null) : null;
+      'numbers' in n ? ((n as NumberedDocumentNode).numbers.de ?? null) : null;
     const headingByNumber = (num: string) => headings.find((h) => numberOf(h) === num);
 
     beforeAll(async () => {
@@ -435,7 +435,7 @@ describe('file-processing integration', () => {
       ).toBe(true);
       // The lettered list items survive with their numbers intact.
       const letteredA = allNodes.find(
-        (n) => n.type === 'LIST_ITEM' && (n as NumberedDocumentNode).number === 'a.'
+        (n) => n.type === 'LIST_ITEM' && (n as NumberedDocumentNode).numbers.de === 'a.'
       );
       expect(letteredA).toBeDefined();
     });

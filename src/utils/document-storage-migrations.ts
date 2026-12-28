@@ -1,7 +1,8 @@
 import { isValidDocument } from '../types/document';
 import type { IncompatibleEntry, StoredDocumentEntry } from './document-storage';
+import { upgradeNumbers } from './numbers';
 
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 const V1_TO_V2_TYPE_RENAMES: Record<string, string> = {
   document: 'DOCUMENT',
@@ -30,6 +31,7 @@ export function migrateEntry(raw: unknown): StoredDocumentEntry | IncompatibleEn
   let working: Record<string, unknown> = raw;
   if (version < 2) working = migrateV1ToV2(working);
   if (version < 3) working = migrateV2ToV3(working);
+  if (version < 4) working = migrateV3ToV4(working);
 
   if (!hasStoredEntryShape(working)) return fallback();
   if (!isValidDocument(working.tree)) return fallback();
@@ -104,6 +106,12 @@ function applyTypeRules(node: unknown): unknown {
     next.children = next.children.map(applyTypeRules);
   }
   return next;
+}
+
+// A node's one `number` became `numbers`, keyed by language. Shares its rules with reading an
+// older DocTree file.
+function migrateV3ToV4(raw: Record<string, unknown>): Record<string, unknown> {
+  return { ...raw, tree: upgradeNumbers(raw.tree), schemaVersion: 4 };
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {

@@ -7,6 +7,7 @@ import {
 } from '../types/document';
 import type { StoredEntrySource } from './document-storage';
 import { generateId, parseHtmlLegalToTree, stripFileExtension } from './document-utils';
+import { upgradeNumbers } from './numbers';
 
 export interface ProcessedDocument {
   doc: DocumentRootNode;
@@ -47,7 +48,7 @@ export function createPlainTextDocument(text: string): DocumentRootNode {
       lines.length > 0
         ? lines.map((line) => ({
             id: generateId(),
-            number: null,
+            numbers: {},
             type: 'CONTENT' as const,
             format: 'TEXT' as const,
             contents: { de: line.trim() },
@@ -56,7 +57,7 @@ export function createPlainTextDocument(text: string): DocumentRootNode {
         : [
             {
               id: generateId(),
-              number: null,
+              numbers: {},
               type: 'CONTENT' as const,
               format: 'TEXT' as const,
               contents: { de: '' },
@@ -211,6 +212,11 @@ export function processJsonEnvelopeString(
       `"${options.name}" was created by an incompatible version of StructEdit ` +
         `(DocTree v${version}; this version reads v${DOC_TREE_VERSION}).`
     );
+  }
+
+  // Older files have one `number` per node instead of `numbers`.
+  if (typeof parsed === 'object' && parsed !== null && 'document' in parsed) {
+    parsed = { ...parsed, document: upgradeNumbers(parsed.document) };
   }
 
   const violations = findDocTreeEnvelopeViolations(parsed);

@@ -16,7 +16,7 @@ const createTestDocument = (): DocumentRootNode => ({
   children: [
     {
       id: 'h1',
-      number: '1',
+      numbers: { de: '1' },
       type: 'HEADING',
       format: 'TEXT',
       contents: { de: 'First Heading' },
@@ -24,7 +24,7 @@ const createTestDocument = (): DocumentRootNode => ({
     },
     {
       id: 'h2',
-      number: '2',
+      numbers: { de: '2' },
       type: 'HEADING',
       format: 'TEXT',
       contents: { de: 'Second Heading' },

@@ -1,4 +1,5 @@
-import type { DocumentNode, DocumentRootNode, Language } from '../types/document';
+import type { DocumentNode, DocumentRootNode, Language, LocalizedText } from '../types/document';
+import { numberIn } from './numbers';
 
 export interface OutlineEntry {
   id: string;
@@ -11,12 +12,10 @@ function stripHtml(html: string): string {
   return html.replace(/<[^>]*>/g, '');
 }
 
-function getTextContent(
-  contents: Partial<{ [K in Language]: string }>,
-  language: Language
-): string {
-  const text = contents[language] ?? Object.values(contents)[0] ?? '';
-  return stripHtml(text);
+/** The language to show a heading in: the wanted one, or the first it has if it lacks that. */
+function getShownLanguage(contents: LocalizedText, language: Language): Language {
+  if (contents[language] !== undefined) return language;
+  return (Object.keys(contents)[0] as Language | undefined) ?? language;
 }
 
 export function getDocumentOutline(root: DocumentRootNode, language: Language): OutlineEntry[] {
@@ -24,10 +23,11 @@ export function getDocumentOutline(root: DocumentRootNode, language: Language): 
 
   function walk(node: DocumentNode, depth: number) {
     if (node.type === 'HEADING') {
+      const shown = getShownLanguage(node.contents, language);
       result.push({
         id: node.id,
-        number: node.number,
-        text: getTextContent(node.contents, language),
+        number: numberIn(node.numbers, shown),
+        text: stripHtml(node.contents[shown] ?? ''),
         depth,
       });
       // Recurse into heading children to find nested headings

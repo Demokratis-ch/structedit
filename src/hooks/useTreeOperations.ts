@@ -10,8 +10,9 @@ import type {
   NodeFormat,
   ParentType,
 } from '../types/document';
-import { canBeChildOf, canHaveFormat, hasContent, hasNumber } from '../types/document';
+import { canBeChildOf, canHaveFormat, hasContent } from '../types/document';
 import type { NodePath } from '../types/editor';
+import { numberIn, withNumberIn } from '../utils/numbers';
 import {
   canMergeIdsInDoc,
   changeNodeTypeInDoc,
@@ -238,7 +239,9 @@ export const useTreeOperations = ({
   );
 
   /**
-   * Update node number/label. No-op on a type that has no number (LIST, TABLE, …).
+   * Update a node's number/label in the current language; the other languages keep theirs.
+   * No-op on a type that has no number (LIST, TABLE, …) and when nothing changes: the number
+   * input commits on every blur, which must not add a history entry.
    */
   const updateNodeNumber = useCallback(
     (id: string, number: string | null) => {
@@ -246,12 +249,14 @@ export const useTreeOperations = ({
       if (!path) return;
 
       const node = getNodeAtPath(document, path);
-      if (!node || !hasNumber(node.type)) return;
+      if (!node || !('numbers' in node)) return;
+      if (numberIn(node.numbers, language) === (number || null)) return;
 
-      const newDoc = updateNodeAtPath(document, path, (n) => ({ ...n, number }) as DocumentNode);
+      const numbers = withNumberIn(node.numbers, language, number);
+      const newDoc = updateNodeAtPath(document, path, (n) => ({ ...n, numbers }) as DocumentNode);
       commit(newDoc);
     },
-    [document, nodeIndex, commit]
+    [document, nodeIndex, language, commit]
   );
 
   /**
@@ -268,7 +273,7 @@ export const useTreeOperations = ({
       // because type changes that alter structure (e.g., list merging) read naturally.
       for (const id of ids) {
         const idx = changed ? buildIndices(doc).nodeIndex : nodeIndex;
-        const result = changeNodeTypeInDoc(doc, idx, id, targetType, listStyle);
+        const result = changeNodeTypeInDoc(doc, idx, id, targetType, language, listStyle);
         if (result) {
           doc = result;
           changed = true;
@@ -279,7 +284,7 @@ export const useTreeOperations = ({
         commit(doc);
       }
     },
-    [document, nodeIndex, commit]
+    [document, nodeIndex, language, commit]
   );
 
   /**

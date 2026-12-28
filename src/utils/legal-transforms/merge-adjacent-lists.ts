@@ -7,9 +7,9 @@ import type { TreeTransform } from './types';
  * Returns the original node reference if nothing changed (memo-friendly).
  *
  * Merge contract: when two adjacent `list` nodes are merged, the first list's
- * identity (`id`, `number`, and any other top-level fields) wins; the second
+ * identity (`id` and any other top-level fields) wins; the second
  * list's list_item children are appended to the first's children. Every
- * merged `list_item`'s `number` field is preserved exactly — no
+ * merged `list_item`'s `numbers` are preserved exactly — no
  * auto-renumbering. Restarted sequences (e.g., Mammoth page-splits) survive
  * as-is; downstream transforms (notably listNumberDedupTransform) handle the
  * arabic-with-<sup> page-split case via text content. Explicit markers from

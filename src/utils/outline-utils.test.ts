@@ -12,7 +12,7 @@ describe('getDocumentOutline', () => {
   test('returns empty array for document with no headings', () => {
     const doc = makeDoc({
       id: 'c1',
-      number: null,
+      numbers: {},
       type: 'CONTENT',
       format: 'TEXT',
       contents: { de: 'Hello' },
@@ -24,7 +24,7 @@ describe('getDocumentOutline', () => {
   test('extracts a single top-level heading', () => {
     const doc = makeDoc({
       id: 'h1',
-      number: '1',
+      numbers: { de: '1' },
       type: 'HEADING',
       format: 'TEXT',
       contents: { de: 'Einleitung' },
@@ -38,21 +38,21 @@ describe('getDocumentOutline', () => {
   test('extracts nested headings with correct depths', () => {
     const doc = makeDoc({
       id: 'h1',
-      number: '1',
+      numbers: { de: '1' },
       type: 'HEADING',
       format: 'TEXT',
       contents: { de: 'Top' },
       children: [
         {
           id: 'h2',
-          number: '1.1',
+          numbers: { de: '1.1' },
           type: 'HEADING',
           format: 'TEXT',
           contents: { de: 'Nested' },
           children: [
             {
               id: 'h3',
-              number: '1.1.1',
+              numbers: { de: '1.1.1' },
               type: 'HEADING',
               format: 'TEXT',
               contents: { de: 'Deep' },
@@ -72,7 +72,7 @@ describe('getDocumentOutline', () => {
   test('uses specified language for text', () => {
     const doc = makeDoc({
       id: 'h1',
-      number: null,
+      numbers: {},
       type: 'HEADING',
       format: 'TEXT',
       contents: { de: 'German', fr: 'French' },
@@ -86,7 +86,7 @@ describe('getDocumentOutline', () => {
   test('falls back to first available language when specified language is missing', () => {
     const doc = makeDoc({
       id: 'h1',
-      number: null,
+      numbers: {},
       type: 'HEADING',
       format: 'TEXT',
       contents: { en: 'English only' },
@@ -100,7 +100,7 @@ describe('getDocumentOutline', () => {
   test('strips HTML tags from heading content', () => {
     const doc = makeDoc({
       id: 'h1',
-      number: null,
+      numbers: {},
       type: 'HEADING',
       format: 'TEXT',
       contents: { de: '<strong>Bold</strong> and <em>italic</em> text' },
@@ -115,7 +115,7 @@ describe('getDocumentOutline', () => {
     const doc = makeDoc(
       {
         id: 'h1',
-        number: 'Art. 1',
+        numbers: { de: 'Art. 1' },
         type: 'HEADING',
         format: 'TEXT',
         contents: { de: 'With number' },
@@ -123,7 +123,7 @@ describe('getDocumentOutline', () => {
       },
       {
         id: 'h2',
-        number: null,
+        numbers: {},
         type: 'HEADING',
         format: 'TEXT',
         contents: { de: 'Without number' },
@@ -139,23 +139,23 @@ describe('getDocumentOutline', () => {
     const doc = makeDoc(
       {
         id: 'c1',
-        number: null,
+        numbers: {},
         type: 'CONTENT',
         format: 'TEXT',
         contents: { de: 'Text' },
         children: [],
       },
-      { id: 'l1', number: null, type: 'LIST', children: [] },
+      { id: 'l1', type: 'LIST', children: [] },
       {
         id: 'h1',
-        number: null,
+        numbers: {},
         type: 'HEADING',
         format: 'TEXT',
         contents: { de: 'Only heading' },
         children: [
           {
             id: 'c2',
-            number: null,
+            numbers: {},
             type: 'CONTENT',
             format: 'TEXT',
             contents: { de: 'More text' },
@@ -169,10 +169,25 @@ describe('getDocumentOutline', () => {
     ]);
   });
 
+  test('takes number and text from the same language', () => {
+    const numbers = { de: '1. Abschnitt', fr: 'Section 1' };
+    const base = { type: 'HEADING' as const, format: 'TEXT' as const, children: [] };
+    const doc = makeDoc(
+      { ...base, id: 'both', numbers, contents: { de: 'Zweck', fr: 'But' } },
+      { ...base, id: 'fr', numbers, contents: { fr: 'But' } },
+      { ...base, id: 'gap', numbers: { fr: 'Section 1' }, contents: { de: 'Zweck', fr: 'But' } }
+    );
+    expect(getDocumentOutline(doc, 'de').map((e) => [e.number, e.text])).toEqual([
+      ['1. Abschnitt', 'Zweck'],
+      ['Section 1', 'But'],
+      [null, 'Zweck'],
+    ]);
+  });
+
   test('returns empty text for heading with no content in any language', () => {
     const doc = makeDoc({
       id: 'h1',
-      number: null,
+      numbers: {},
       type: 'HEADING',
       format: 'TEXT',
       contents: {},

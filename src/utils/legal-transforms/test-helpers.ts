@@ -26,7 +26,7 @@ export function createDoc(children: DocumentChildNode[]): DocumentRootNode {
 export function content(text: string, lang: Language = 'de'): ContentDocumentNode {
   return {
     id: generateId(),
-    number: null,
+    numbers: {},
     type: 'CONTENT',
     format: 'TEXT',
     contents: { [lang]: text },
@@ -44,7 +44,7 @@ export function heading(
 ): HeadingDocumentNode {
   return {
     id: generateId(),
-    number: null,
+    numbers: {},
     type: 'HEADING',
     format: 'TEXT',
     contents: { [lang]: text },
@@ -58,11 +58,10 @@ export function heading(
 export function list(items: { number: string | null; content: string }[]): ListDocumentNode {
   return {
     id: generateId(),
-    number: null,
     type: 'LIST',
     children: items.map((item) => ({
       id: generateId(),
-      number: item.number,
+      numbers: item.number ? { de: item.number } : {},
       type: 'LIST_ITEM' as const,
       children: [content(item.content)],
     })),
